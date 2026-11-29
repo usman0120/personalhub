@@ -333,6 +333,7 @@ export function mockProvider(): AIProvider {
         {
           description: "A curated list of services with free tiers for developers.",
           tags: ["free-tier", "hosting"],
+          keyPoints: ["Lists SaaS, PaaS and IaaS services with free tiers", "Grouped by category", "Community maintained"],
           areaId: /areas:.*dev-resources/i.test(text) ? "dev-resources" : undefined,
           confidence: 0.9,
           title: undefined,

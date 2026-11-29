@@ -223,16 +223,16 @@ export function AiSection() {
       <SettingRow title="Suggest on capture" description="Run classification automatically after each capture.">
         <Switch checked={ai.suggestOnCapture} label="Suggest on capture" onChange={(v) => void save({ suggestOnCapture: v })} />
       </SettingRow>
-      <SettingRow title="Auto-apply" description="Apply suggestions without review when confidence is high. Off by default.">
+      <SettingRow title="Auto-apply (Smart capture)" description="Write the allowed fields directly after each capture; the item shows “AI added … · Undo”. Area, tags and kind also need the minimum confidence.">
         <Switch checked={ai.autoApply.enabled} label="Auto-apply" onChange={(v) => void save({ autoApply: { ...ai.autoApply, enabled: v } })} />
       </SettingRow>
       {ai.autoApply.enabled ? (
         <div className="space-y-3 border-b py-3.5">
           <div className="flex flex-wrap gap-4 text-[13px]">
-            {(["areaId", "tags", "kind", "description"] as const).map((f) => (
+            {(["areaId", "tags", "description", "notes", "kind"] as const).map((f) => (
               <label key={f} className="flex items-center gap-2">
                 <Checkbox checked={ai.autoApply.fields.includes(f)} onChange={(v) => void save({ autoApply: { ...ai.autoApply, fields: v ? [...ai.autoApply.fields, f] : ai.autoApply.fields.filter((x) => x !== f) } })} />
-                {f === "areaId" ? "Area" : f[0]!.toUpperCase() + f.slice(1)}
+                {f === "areaId" ? "Area" : f === "notes" ? "Key-point notes" : f[0]!.toUpperCase() + f.slice(1)}
               </label>
             ))}
           </div>

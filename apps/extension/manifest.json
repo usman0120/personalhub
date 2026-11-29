@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PersonalHub Capture",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Save pages, links and notes to your PersonalHub in one click.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzTABY4doeimj4M2e0MNNTtKqGr3g3L/KdwWdIxkjnLtbb+qXEm2tJKSwIS53SlbpkvGoDbH2Du9rrBXfSttva/n82DfAeYUqqXB4IiUaPWuW7CfdKYd/4UFmnokT9FTt200/fXWlHWwudTsDayV2102uDeq8zvlFlH7wBCX3+s/OffLXvPmmNWGRTC5A/HHZwXdTaT360Nqr0Iczn/HEu1s5Q3/B/W+s2xY90DLzskYraBBgSh9QmeBXrb77u+TrYwZNDUlinYf9CbyhjMdVSJuutEQYTPIQ8dwickoNYOGkIOpoFZAuB5dsd+Y60HqtzF7Y5CmENDR+qAehi1xufQIDAQAB",
   "action": {

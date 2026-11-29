@@ -9,7 +9,7 @@ import {
 import { findSecrets, IDEA_STAGES, ITEM_KINDS, parseTask, type Item } from "@personalhub/shared";
 import { useAreas, useAreaMap, useItem, useLive } from "@/lib/data/hooks";
 import { createDoc, updateItem, updateDocument } from "@/lib/data/repos";
-import { requestSuggestion, togglePin, trashItems } from "@/lib/data/itemActions";
+import { requestSuggestion, togglePin, trashItems, undoAi } from "@/lib/data/itemActions";
 import { useSettings } from "@/components/providers/HubProvider";
 import { relativeTime, shortDate, toastError } from "@/lib/ui";
 import { Badge, Button, Checkbox, cn, Field, Input, Select, Textarea } from "@/components/ui/primitives";
@@ -84,6 +84,13 @@ function AiPanel({ item }: { item: Item }) {
         <p className="text-[13px] text-muted-foreground">AI is turned off. Enable it in Settings › AI.</p>
       ) : (
         <div className="space-y-2">
+          {item.ai.appliedFields?.length ? (
+            <p className="flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-muted-foreground" role="status">
+              <span>AI added: {item.ai.appliedFields.join(", ")}</span>
+              <span aria-hidden>·</span>
+              <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => void undoAi(item)}>Undo</button>
+            </p>
+          ) : null}
           {item.ai.summary ? <p className="text-[13px] leading-relaxed">{item.ai.summary}</p> : null}
           {item.ai.status === "error" ? <p className="text-[13px] text-destructive">{item.ai.error ?? "AI failed"}</p> : null}
           <SuggestionChips item={item} />

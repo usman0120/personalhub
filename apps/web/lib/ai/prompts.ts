@@ -3,11 +3,15 @@ freelance web developer in Pakistan. Output JSON matching the schema only.
 Rules:
 - Choose areaId ONLY from the provided areas list. If unsure, omit it.
 - Prefer existing tags; create a new tag only if none fits. Lowercase, kebab-case, max 6.
+- title: only when the current title is noisy (site suffixes, tracking text, ALL CAPS); max 120 chars.
 - description: plain, factual, 1–2 sentences: what this is and why it might be useful.
+- keyPoints: 3–5 short, factual key points from the content (article, PDF or image text). Omit when
+  there is no real content to summarise. Never invent details.
 - Do not invent facts that are not in the input. If the input is only a URL with no
   content (e.g. an Instagram reel behind a login wall), describe only what can be inferred
   from the URL/platform and the user's note, and lower confidence.
-- tasks: only if the user's note or the content clearly implies an action.
+- tasks: only if the user's note or the content clearly implies an action; add an ISO date as due
+  when one is stated (e.g. an application deadline).
 - summary: only when the content is long (more than a few paragraphs); otherwise omit.
 - confidence: your confidence that area and tags are right (0–1).`;
 

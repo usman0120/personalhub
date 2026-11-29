@@ -31,3 +31,20 @@ export function shortId(len = 10): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(len));
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
+
+
+export const AI_NOTES_HEADING = "## AI notes";
+
+/**
+ * Writes key points into a clearly labelled "## AI notes" section of a Markdown note, replacing a
+ * previous AI section (up to the next "## " heading) and leaving the user's own text untouched.
+ */
+export function mergeAiNotes(note: string, points: string[]): string {
+  const block = `${AI_NOTES_HEADING}\n${points.map((p) => `- ${p.trim()}`).join("\n")}`;
+  const start = note.indexOf(AI_NOTES_HEADING);
+  if (start === -1) return note.trim() ? `${note.trimEnd()}\n\n${block}\n` : `${block}\n`;
+  const rest = note.slice(start + AI_NOTES_HEADING.length);
+  const next = rest.search(/\n## /);
+  const after = next === -1 ? "\n" : rest.slice(next);
+  return `${note.slice(0, start)}${block}${after}`;
+}

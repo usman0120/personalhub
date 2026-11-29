@@ -246,8 +246,20 @@ async function save() {
           els.doneSub.textContent = (err as Error).message;
         }
       };
-      if (els.ai.checked && !duplicateOf) void suggest(itemId).catch(() => {});
-      setTimeout(() => window.close(), 4000);
+      if (els.ai.checked && !duplicateOf) {
+        // §5.3: show what Smart capture did; the item itself offers Undo.
+        els.doneSub.textContent = "It's in your Inbox. Organising with AI…";
+        void suggest(itemId)
+          .then((r) => {
+            const res = r as { appliedFields?: string[]; suggestion?: { tags?: string[] } };
+            const tags = res.suggestion?.tags?.slice(0, 3).join(", ");
+            els.doneSub.textContent = res.appliedFields?.length
+              ? `AI added: ${res.appliedFields.join(", ")}${tags ? ` · ${tags}` : ""}. Undo from the item.`
+              : `AI suggestions are waiting in your Inbox${tags ? ` · ${tags}` : ""}.`;
+          })
+          .catch(() => (els.doneSub.textContent = "It's in your Inbox. AI will organise it shortly."));
+        setTimeout(() => window.close(), 7000);
+      } else setTimeout(() => window.close(), 4000);
     }
   } catch (e) {
     say((e as Error).message, "err");

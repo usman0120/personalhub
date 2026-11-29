@@ -279,3 +279,67 @@ describe("storage env tolerance", () => {
     process.env = keep;
   });
 });
+
+describe("Smart capture (v1.1 §6.2)", () => {
+  const settings = (over: Record<string, unknown> = {}) => ({
+    areas: SEED_AREAS, ai: { autoApply: { enabled: true, fields: ["tags", "areaId", "description", "notes"], minConfidence: 0.75 }, ...over },
+  }) as unknown as Settings;
+  const item = (over: Record<string, unknown> = {}) => ({
+    id: "i1", kind: "link", title: "free-for.dev", note: "My own thoughts.", tags: ["web"], areaId: null, description: null,
+    ai: { status: "none" }, rulesApplied: [], ...over,
+  }) as never;
+
+  it("writes a labelled AI notes section and replaces it on re-run, keeping the user's text", async () => {
+    const { mergeAiNotes } = await import("@personalhub/shared");
+    const once = mergeAiNotes("My own thoughts.", ["Point A", "Point B"]);
+    expect(once).toBe("My own thoughts.\n\n## AI notes\n- Point A\n- Point B\n");
+    const twice = mergeAiNotes(`${once}\n## Later\nmine`, ["Point C"]);
+    expect(twice).toBe("My own thoughts.\n\n## AI notes\n- Point C\n## Later\nmine");
+    const { stripAiNotes } = await import("@/lib/ai/suggest");
+    expect(stripAiNotes(once)).toBe("My own thoughts.");
+  });
+
+  it("auto-applies content always, classification only when confident, and records undo values", async () => {
+    const { autoApplyPatch } = await import("@/lib/ai/suggest");
+    const s = { tags: ["free-tier"], areaId: "dev-resources", description: "Free tiers list", keyPoints: ["A"], confidence: 0.9 };
+    const r = autoApplyPatch(item(), s, settings())!;
+    expect(r.applied).toEqual(["area", "tags", "description", "notes"]);
+    expect(r.undo).toEqual({ areaId: null, tags: ["web"], description: null, note: "My own thoughts." });
+    expect(r.patch.tags).toEqual(["web", "free-tier"]);
+    const low = autoApplyPatch(item(), { ...s, confidence: 0.3 }, settings())!;
+    expect(low.applied).toEqual(["description", "notes"]);
+    expect(autoApplyPatch(item(), s, settings({ autoApply: { enabled: false, fields: [], minConfidence: 0.75 } }))).toBeNull();
+  });
+
+  it("extracts readable article text and ignores boilerplate", async () => {
+    const { extractArticle } = await import("@/lib/ai/content");
+    const para = "Free hosting tiers let students deploy real projects without a credit card. ".repeat(8);
+    const html = `<html><head><title>Guide</title></head><body><nav>Home About Login</nav><article><h1>Free hosting</h1><p>${para}</p><p>${para}</p></article><footer>© 2026</footer></body></html>`;
+    const a = await extractArticle(html, "https://example.com/guide");
+    expect(a?.text).toContain("Free hosting tiers let students deploy");
+    expect(a?.text).not.toContain("Home About Login");
+    expect(await extractArticle("<html><body><p>tiny</p></body></html>", "https://x.test")).toBeNull();
+  });
+
+  it("reads text from a PDF", async () => {
+    const { pdfText } = await import("@/lib/ai/content");
+    const stream = "BT /F1 18 Tf 72 720 Td (Internship deadline 15 December) Tj ET";
+    const objs = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ];
+    let pdf = "%PDF-1.4\n";
+    const offsets: number[] = [];
+    objs.forEach((o, i) => {
+      offsets.push(pdf.length);
+      pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    expect(await pdfText(new TextEncoder().encode(pdf))).toContain("Internship deadline 15 December");
+  }, 20000);
+});

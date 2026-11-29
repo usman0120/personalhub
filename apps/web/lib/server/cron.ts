@@ -8,6 +8,8 @@ import {
 import { adminAuth, fromAdmin } from "@/lib/firebase/admin";
 import { fail, ownerEmails, userRef } from "@/lib/api/server";
 import { pushToOwner } from "@/lib/server/notify";
+import { loadItem, loadSettings } from "@/lib/server/items";
+import { suggestForItem } from "@/lib/ai/suggest";
 
 /** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`; anything else is refused. */
 export function requireCron(req: Request) {
@@ -82,6 +84,21 @@ export async function dailyRun(uid: string, now = Date.now()) {
   if (n.weeklyReview && isSundayIn(now, tz)) {
     result.weekly = (await pushToOwner(uid, { title: "Weekly review", body: "Ten minutes to clear the Inbox and plan the week.", link: "/inbox", tag: "weekly" }, { now })) !== null;
   }
+  // Smart capture queue (§6.8): up to 20 pending items per run, inside the normal AI budget.
+  const pending = await userRef(uid).collection("items").where("ai.status", "==", "pending").limit(20).get();
+  let enriched = 0;
+  if (!pending.empty) {
+    const settings = await loadSettings(uid);
+    if (settings.ai.enabled) {
+      for (const d of pending.docs) {
+        const item = await loadItem(uid, d.id);
+        if (!item || item.isDeleted) continue;
+        const ok = await suggestForItem(uid, item, settings).then(() => true, (e: { code?: string }) => e?.code !== "RATE_LIMITED");
+        if (!ok) break;
+        enriched++;
+      }
+    }
+  }
   await userRef(uid).set({ lastCronAt: FieldValue.serverTimestamp() }, { merge: true });
-  return result;
+  return { ...result, enriched };
 }

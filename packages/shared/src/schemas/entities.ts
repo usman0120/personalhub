@@ -35,6 +35,8 @@ export const SuggestionSchema = z.object({
   areaId: z.string().optional(),
   tags: z.array(z.string().max(40)).max(6).optional(),
   tasks: z.array(z.object({ title: z.string().max(200), due: z.string().optional() })).max(5).optional(),
+  /** v1.1 §6.2: 3–5 key points, written to the note's "AI notes" section when auto-applied. */
+  keyPoints: z.array(z.string().max(240)).max(5).optional(),
   confidence: z.number().min(0).max(1),
 });
 export type Suggestion = z.infer<typeof SuggestionSchema>;
@@ -84,6 +86,10 @@ export const ItemSchema = z.object({
     model: z.string().optional(),
     updatedAt: Millis.optional(),
     error: z.string().optional(),
+    /** v1.1 §6.2: fields Smart capture wrote, the values before it did (for Undo) and the content hash it read. */
+    appliedFields: z.array(z.string()).optional(),
+    undo: z.record(z.string(), z.unknown()).optional(),
+    sourceHash: z.string().optional(),
   }),
   rulesApplied: z.array(z.string()),
   /** v1.1 §3: ids of users/{uid}/files docs (R2 objects). Written by the server. */
@@ -171,7 +177,7 @@ export const AiSettingsSchema = z.object({
   suggestOnCapture: z.boolean(),
   autoApply: z.object({
     enabled: z.boolean(),
-    fields: z.array(z.enum(["tags", "areaId", "kind", "description"])),
+    fields: z.array(z.enum(["tags", "areaId", "kind", "description", "notes"])),
     minConfidence: z.number().min(0).max(1),
   }),
   dailyRequestLimit: z.number().int().min(1).max(10000),

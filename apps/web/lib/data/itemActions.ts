@@ -110,6 +110,16 @@ export async function rejectSuggestion(item: Item, field?: ChipField, tag?: stri
 }
 
 /** Calls /api/ai/suggest. Returns false when rate limited (with retryAfter seconds). */
+/** Reverts what Smart capture auto-applied (§6.2 "AI added … · Undo"), keeping later user edits elsewhere. */
+export async function undoAi(item: Item) {
+  const undo = (item.ai.undo ?? {}) as Partial<Item>;
+  const { appliedFields: _a, undo: _u, ...ai } = item.ai;
+  void _a;
+  void _u;
+  await updateItem(item.id, { ...undo, ai: { ...ai, status: "suggested" } }).catch(toastError);
+  toast.success("AI changes undone");
+}
+
 export async function requestSuggestion(itemId: string, force = false): Promise<{ ok: boolean; retryAfter?: number; skipped?: string }> {
   try {
     const r = await api<{ skipped?: boolean; reason?: string }>("/api/ai/suggest", { body: { itemId, force } });

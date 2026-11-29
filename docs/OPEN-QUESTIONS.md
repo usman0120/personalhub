@@ -57,3 +57,8 @@ Add questions/assumptions here while building.
     step 7.
 26. **Extension screenshots** are saved as a note item ("Screenshot · <page title>") with the image as
     an attachment, so an existing item for the same URL is never merged into.
+27. **Smart capture defaults** (auto-apply on: tags, area, description, notes) apply to new hubs. An
+    existing hub keeps its saved AI settings: turn on Settings › AI › Auto-apply and tick
+    "Key-point notes".
+28. **Undo** restores the values from before Smart capture ran. If the note was edited after that, Undo
+    also reverts those edits to the note (simple and predictable; the note is visible before clicking).

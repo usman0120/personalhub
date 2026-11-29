@@ -12,15 +12,17 @@ export default defineConfig({
   workers: 2,
   use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /security\.spec|files\.spec|notifications\.spec|extension\.spec/ },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /security\.spec|files\.spec|notifications\.spec|extension\.spec/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /security\.spec|files\.spec|notifications\.spec|extension\.spec|ai\.spec/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /security\.spec|files\.spec|notifications\.spec|extension\.spec|ai\.spec/ },
     // Share the inbox/tasks and count files or run the cron, so they run alone (desktop) after the parallel projects.
     { name: "files", use: { ...devices["Desktop Chrome"] }, testMatch: /files\.spec|extension\.spec/, dependencies: ["desktop", "mobile"] },
     // Any open app consumes due reminders, so this runs with no other page open.
     { name: "notifications", use: { ...devices["Desktop Chrome"] }, testMatch: /notifications\.spec/, dependencies: ["files"] },
+    // Turns on AI + auto-apply for the shared owner, so it runs after the parallel projects.
+    { name: "ai", use: { ...devices["Desktop Chrome"] }, testMatch: /ai\.spec/, dependencies: ["notifications"] },
     // 2FA enrolment and "sign out everywhere" revoke every session of the shared test owner, so this
     // spec runs last.
-    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["notifications"] },
+    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["ai"] },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

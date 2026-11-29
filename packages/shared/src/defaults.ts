@@ -29,7 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
     providers: [],
     taskModels: { summarize: null, classify: null, extract: null, vision: null, chat: null },
     suggestOnCapture: false,
-    autoApply: { enabled: false, fields: ["tags", "areaId"], minConfidence: 0.85 },
+    // §6.2 defaults: tags, area, description and key-point notes are written directly (undoable).
+    autoApply: { enabled: true, fields: ["tags", "areaId", "description", "notes"], minConfidence: 0.75 },
     dailyRequestLimit: 150,
   },
   notifications: DEFAULT_NOTIFICATION_SETTINGS,

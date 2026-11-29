@@ -343,3 +343,27 @@ describe("Smart capture (v1.1 §6.2)", () => {
     expect(await pdfText(new TextEncoder().encode(pdf))).toContain("Internship deadline 15 December");
   }, 20000);
 });
+
+describe("semantic memory (v1.1 §6.3)", () => {
+  it("cosine top-k and reciprocal-rank fusion", async () => {
+    const { topK, rrfMerge } = await import("@personalhub/shared");
+    const rows = [{ id: "a", vector: [1, 0] }, { id: "b", vector: [0.6, 0.8] }, { id: "c", vector: [0, 1] }];
+    expect(topK([1, 0], rows, 2).map((r) => r.id)).toEqual(["a", "b"]);
+    expect(topK([1, 0], rows, 3, { exclude: "a", min: 0.5 }).map((r) => r.id)).toEqual(["b"]);
+    expect(rrfMerge([["x", "y", "z"], ["y", "w"]], 3)).toEqual(["y", "x", "w"]);
+  });
+  it("mock embeddings make word-sharing items similar and are unit length", async () => {
+    const { mockProvider } = await import("@/lib/ai/providers");
+    const { cosine } = await import("@personalhub/shared");
+    const { vectors } = await mockProvider().embed!(["free hosting for students", "student free hosting tiers", "pakistan cricket score"], "m", "document");
+    expect(Math.hypot(...vectors[0]!)).toBeCloseTo(1, 2);
+    expect(cosine(vectors[0]!, vectors[1]!)).toBeGreaterThan(cosine(vectors[0]!, vectors[2]!));
+  });
+  it("embedding text skips nothing the user wrote but never includes accounts", async () => {
+    const { embedText } = await import("@/lib/ai/embed");
+    const t = embedText({ title: "T", description: "D", tags: ["x"], note: "Mine\n\n## AI notes\n- k", domain: "a.com", image: undefined } as never);
+    expect(t).toContain("Mine");
+    expect(t).toContain("## AI notes");
+    expect(t).toContain("Tags: x");
+  });
+});

@@ -10,7 +10,7 @@ import { updateSettings, uid } from "@/lib/data/repos";
 import { firestore } from "@/lib/firebase/client";
 import { api, errorMessage } from "@/lib/api/client";
 import { toastError } from "@/lib/ui";
-import { Button, Checkbox, Field, Input, Select, Switch } from "@/components/ui/primitives";
+import { Button, Checkbox, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
 import { SectionTitle, SettingRow } from "./basic";
 
@@ -23,6 +23,7 @@ const TASK_HINT: Record<(typeof AI_TASKS)[number], string> = {
   extract: "Reliable JSON for tasks and dates — a Flash-class model",
   vision: "Must accept images — a Gemini Flash-class model",
   chat: "Best free chat model you have (Groq, OpenRouter free, Gemini Flash)",
+  embed: "Semantic search and Related items — gemini-embedding-001 (free tier)",
 };
 
 function AddProvider({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -243,6 +244,18 @@ export function AiSection() {
           </label>
         </div>
       ) : null}
+      <div className="border-b py-3.5">
+        <label className="block text-[13.5px] font-medium" htmlFor="ai-profile">About me</label>
+        <p className="mb-2 text-[12.5px] text-muted-foreground">Skills and goals the Assistant keeps in mind (sent with chats instead of your whole hub). Max 1000 characters.</p>
+        <Textarea
+          id="ai-profile"
+          defaultValue={ai.profile ?? ""}
+          maxLength={1000}
+          placeholder="e.g. Software engineering student in Lahore, freelance web developer (Next.js, Firebase). Looking for remote internships and scholarships."
+          onBlur={(e) => e.target.value !== (ai.profile ?? "") && void save({ profile: e.target.value.slice(0, 1000) })}
+          className="min-h-20 text-[13px]"
+        />
+      </div>
       <SettingRow title="Daily request limit" description="Requests beyond this are refused until midnight UTC.">
         <Input type="number" min={1} max={10000} defaultValue={ai.dailyRequestLimit} onBlur={(e) => Number(e.target.value) >= 1 && void save({ dailyRequestLimit: Math.round(Number(e.target.value)) })} className="w-28" />
       </SettingRow>

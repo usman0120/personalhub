@@ -20,7 +20,10 @@ export const stores = {
   accounts: new CollectionStore<Account>("accounts"),
   rules: new CollectionStore<Rule>("rules"),
   conversations: new CollectionStore<Conversation>("conversations"),
+  /** v1.1 §6.3: item vectors (server-written) for client-side semantic search. */
+  embeddings: new CollectionStore<EmbeddingDoc>("embeddings"),
 };
+export interface EmbeddingDoc { id: string; vector: number[]; model: string; sourceHash: string; updatedAt: number }
 export type StoreName = keyof typeof stores;
 
 let currentUid: string | null = null;

@@ -9,7 +9,7 @@ export const AI_STATUSES = [
 ] as const;
 export const UNFURL_STATUSES = ["pending", "ok", "partial", "blocked", "failed", "skipped"] as const;
 export const AI_PROVIDER_TYPES = ["gemini", "groq", "openrouter", "openai-compatible", "anthropic"] as const;
-export const AI_TASKS = ["summarize", "classify", "extract", "vision", "chat"] as const;
+export const AI_TASKS = ["summarize", "classify", "extract", "vision", "chat", "embed"] as const;
 export const PROJECT_STATUSES = ["idea", "active", "paused", "done", "archived"] as const;
 export const TASK_STATUSES = ["todo", "doing", "done"] as const;
 export const ACCOUNT_CATEGORIES = [

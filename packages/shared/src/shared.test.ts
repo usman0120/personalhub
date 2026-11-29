@@ -274,7 +274,7 @@ import { resolveTaskModel } from "./aiResolve";
 describe("resolveTaskModel (§6.1 smart defaults)", () => {
   const gem = { id: "gemini", type: "gemini" as const, label: "G", hasKey: true };
   const groq = { id: "groq", type: "groq" as const, label: "Q", hasKey: true };
-  const none = { summarize: null, classify: null, extract: null, vision: null, chat: null };
+  const none = { summarize: null, classify: null, extract: null, vision: null, chat: null, embed: null };
   it("returns null with no providers", () => {
     expect(resolveTaskModel({ providers: [], taskModels: none }, "chat")).toBeNull();
   });

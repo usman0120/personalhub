@@ -257,3 +257,18 @@ describe("reminders + devices (v1.1 §4)", () => {
     await assertFails(setDoc(doc(owner(), "users/u1/devices/d2"), { token: "evil" }));
   });
 });
+
+describe("embeddings + related (v1.1 §6.3)", () => {
+  it("embeddings are owner-readable and server-written only", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore() as unknown as Firestore, "users/u1/embeddings/i1"), { vector: [0.1], sourceHash: "h" });
+    });
+    await assertSucceeds(getDoc(doc(owner(), "users/u1/embeddings/i1")));
+    await assertFails(setDoc(doc(owner(), "users/u1/embeddings/i2"), { vector: [1] }));
+    await assertFails(getDoc(doc(stranger(), "users/u1/embeddings/i1")));
+  });
+  it("items accept up to 20 related ids", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "users/u1/items/r1"), item({ related: ["a", "b"] })));
+    await assertFails(setDoc(doc(owner(), "users/u1/items/r2"), item({ related: Array.from({ length: 21 }, (_, i) => `x${i}`) })));
+  });
+});

@@ -27,11 +27,12 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: {
     enabled: false,
     providers: [],
-    taskModels: { summarize: null, classify: null, extract: null, vision: null, chat: null },
+    taskModels: { summarize: null, classify: null, extract: null, vision: null, chat: null, embed: null },
     suggestOnCapture: false,
     // §6.2 defaults: tags, area, description and key-point notes are written directly (undoable).
     autoApply: { enabled: true, fields: ["tags", "areaId", "description", "notes"], minConfidence: 0.75 },
     dailyRequestLimit: 150,
+    profile: "",
   },
   notifications: DEFAULT_NOTIFICATION_SETTINGS,
 };

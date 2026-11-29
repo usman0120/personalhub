@@ -40,7 +40,7 @@ export const POST = route(["idToken"], async (req, auth) => {
 
   // Retrieval: client-sent ids, excluding AI-disallowed areas. Accounts are never loaded here.
   const blockedAreas = new Set(settings.areas.filter((a) => !a.aiAllowed).map((a) => a.id));
-  const ids = [...new Set(input.contextItemIds ?? [])].slice(0, 8);
+  const ids = [...new Set(input.contextItemIds ?? [])].slice(0, 12);
   const snaps = ids.length ? await user.firestore.getAll(...ids.map((id) => user.collection("items").doc(id))) : [];
   const items = snaps
     .filter((s) => s.exists && !s.data()?.isDeleted && !blockedAreas.has(s.data()?.areaId))
@@ -48,7 +48,8 @@ export const POST = route(["idToken"], async (req, auth) => {
       const x = fromAdmin<Record<string, unknown>>(s.data());
       return {
         id: s.id, title: x.title, kind: x.kind, area: settings.areas.find((a) => a.id === x.areaId)?.name ?? null,
-        tags: x.tags, description: x.description, note: truncate(String(x.note ?? ""), 800), url: x.url,
+        tags: x.tags, description: x.description, note: truncate(String(x.note ?? ""), 600), url: x.url,
+        ...(x.opportunity ? { opportunity: x.opportunity } : {}),
       };
     });
 
@@ -57,7 +58,8 @@ export const POST = route(["idToken"], async (req, auth) => {
 
   const context = [
     `Areas: ${JSON.stringify(settings.areas.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name })))}`,
-    `Hub items (${items.length}): ${JSON.stringify(items)}`,
+    settings.ai.profile?.trim() ? `About the user (pinned by them): ${settings.ai.profile.trim().slice(0, 1000)}` : "",
+    `Hub items (${items.length}, most relevant first): ${JSON.stringify(items)}`,
     page ? `Page metadata for ${url}: ${JSON.stringify({ status: page.status, title: page.title, description: page.description, siteName: page.siteName })}` : "",
     `Today: ${new Date().toISOString().slice(0, 10)}`,
   ].filter(Boolean).join("\n");

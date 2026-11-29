@@ -5,7 +5,7 @@ type Provider = AiSettings["providers"][number];
 
 /** Default model ids per provider type and task. Only providers with a stable free model get defaults. */
 const DEFAULT_MODELS: Partial<Record<AiProviderType, Partial<Record<Task, string>> & { any: string }>> = {
-  gemini: { any: "gemini-flash-latest", classify: "gemini-flash-lite-latest" },
+  gemini: { any: "gemini-flash-latest", classify: "gemini-flash-lite-latest", embed: "gemini-embedding-001" },
   groq: { any: "llama-3.3-70b-versatile", classify: "llama-3.1-8b-instant" },
 };
 
@@ -16,6 +16,7 @@ const PREFERENCE: Record<Task, AiProviderType[]> = {
   extract: ["gemini", "groq"],
   vision: ["gemini"],
   chat: ["groq", "gemini"],
+  embed: ["gemini"],
 };
 
 export interface ResolvedTaskModel {

@@ -16,21 +16,25 @@ import { api, authHeader, errorMessage } from "@/lib/api/client";
 import { useSearchIndex } from "@/lib/search";
 import { useUi } from "@/components/shell/UiProvider";
 import { Markdown } from "@/components/item/inputs";
+import { hybridContext } from "@/lib/ai/semantic";
 import { compressImage } from "@/lib/image";
 import { relativeTime, toastError } from "@/lib/ui";
 import { Button, cn, Input, Spinner, Textarea } from "@/components/ui/primitives";
 import { Dialog, Menu, MenuItem, Popover } from "@/components/ui/overlay";
 import { EmptyState } from "@/components/ui/states";
 
+// §6.3 quick prompts; "…" marks where to type.
 const EXAMPLES = [
-  "What is this? https://free-for.dev",
   "What did I save about free hosting?",
-  "Turn my notes on the PersonalHub project into tasks",
-  "Summarise everything in project PersonalHub",
+  "Summarise my week",
+  "Plan this project into tasks: …",
+  "Which opportunities close soon?",
+  "Explain this link: https://free-for.dev",
 ];
 
 const ACTION_LABEL: Record<ProposedAction["type"], string> = {
   create_item: "Save to Library", update_item: "Update item", create_task: "Create task", create_project: "Create project",
+  add_tags: "Add tags", move_area: "Move to area", append_note: "Add to note", link_items: "Link items",
 };
 
 function ActionCard({ action, conversationId, messageId }: { action: ProposedAction; conversationId: string; messageId: string }) {
@@ -135,9 +139,11 @@ function AssistantScreen() {
       }
       const url = extractFirstUrl(text);
       const queryText = [text.replace(url ?? "", ""), url ? getDomain(url) : ""].join(" ").trim();
-      const contextItemIds = queryText
-        ? index.search(queryText, { combineWith: "OR", filter: (r) => r.type === "item" }).slice(0, 8).map((r) => r.refId as string)
+      const keywordIds = queryText
+        ? index.search(queryText, { combineWith: "OR", filter: (r) => r.type === "item" }).slice(0, 12).map((r) => r.refId as string)
         : [];
+      // Hybrid retrieval (§6.3): keyword + semantic, fused; falls back to keyword-only.
+      const contextItemIds = queryText ? await hybridContext(keywordIds, queryText) : [];
       setStreaming({ text: "", contextIds: contextItemIds });
       const res = await fetch("/api/ai/chat", {
         method: "POST",
@@ -245,6 +251,7 @@ function AssistantScreen() {
                 ) : (
                   <div className="w-full space-y-2.5">
                     <Markdown>{m.content}</Markdown>
+                    <Sources text={m.content} ids={messages[messages.indexOf(m) - 1]?.contextItemIds ?? []} />
                     {m.actions?.map((a) => <ActionCard key={a.id} action={a} conversationId={convId!} messageId={m.id} />)}
                     <p className="text-[11px] text-muted-foreground">{m.model} · {relativeTime(m.createdAt)}</p>
                   </div>
@@ -289,6 +296,26 @@ function AssistantScreen() {
       <Dialog open={Boolean(renaming)} onOpenChange={(v) => !v && setRenaming(null)} title="Rename conversation" footer={<Button variant="primary" onClick={() => { if (renaming) void renameConversation(renaming.id, renaming.title); setRenaming(null); }}>Save</Button>}>
         <Input autoFocus value={renaming?.title ?? ""} onChange={(e) => setRenaming((r) => r && { ...r, title: e.target.value })} />
       </Dialog>
+    </div>
+  );
+}
+
+/** Items the answer cites by title, as clickable chips (§6.3 "answers cite their sources"). */
+function Sources({ text, ids }: { text: string; ids: string[] }) {
+  const { openItem } = useUi();
+  const lower = text.toLowerCase();
+  const cited = ids
+    .map((id) => stores.items.get(id))
+    .filter((i): i is NonNullable<typeof i> => Boolean(i && !i.isDeleted && i.title.length >= 4 && lower.includes(i.title.toLowerCase().slice(0, 60))));
+  if (!cited.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="Sources">
+      <span className="text-[11px] text-muted-foreground">Sources</span>
+      {cited.slice(0, 6).map((i) => (
+        <button key={i.id} type="button" onClick={() => openItem(i.id)} className="max-w-56 truncate rounded-full border px-2 py-0.5 text-[11.5px] hover:bg-accent">
+          {i.title}
+        </button>
+      ))}
     </div>
   );
 }

@@ -11,3 +11,4 @@ export * from "./importParse";
 export * from "./defaults";
 export * from "./aiResolve";
 export * from "./notify";
+export * from "./similar";

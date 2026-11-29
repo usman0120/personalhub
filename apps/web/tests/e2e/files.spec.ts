@@ -99,7 +99,7 @@ test("attach a photo, a screenshot and a PDF; compression only when it helps; pu
   // Trash keeps files; purging deletes the objects and metadata.
   await page.getByRole("button", { name: "Move to trash" }).click();
   await page.goto("/trash");
-  const row = page.getByRole("listitem").filter({ hasText: title }).first();
+  const row = page.getByRole("main").getByRole("listitem").filter({ hasText: title }).first();
   await row.getByRole("button", { name: "Delete forever" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
   await expect(page.getByText("1 deleted forever")).toBeVisible({ timeout: 15_000 });

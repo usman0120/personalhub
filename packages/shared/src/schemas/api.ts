@@ -61,7 +61,7 @@ export type VisionResult = z.infer<typeof VisionResultSchema>;
 export const AiChatInput = z.object({
   conversationId: z.string().max(128).optional(),
   message: z.string().min(1).max(8000),
-  contextItemIds: z.array(z.string().max(128)).max(8).optional(),
+  contextItemIds: z.array(z.string().max(128)).max(12).optional(),
 });
 export const ApplyActionInput = z.object({
   conversationId: z.string().min(1).max(128),
@@ -134,3 +134,7 @@ export const FileUploadInput = z.object({
   thumbBytes: z.number().int().positive().max(2 * 1024 * 1024).optional(),
 });
 export const FileCompleteInput = z.object({ fileId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });
+
+// v1.1 §6.3 semantic memory
+export const EmbedItemsInput = z.object({ itemIds: z.array(z.string().min(1).max(128)).min(1).max(20) });
+export const EmbedQueryInput = z.object({ text: z.string().min(1).max(2000) });

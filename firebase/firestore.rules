@@ -39,7 +39,7 @@ service cloud.firestore {
       return x.keys().hasOnly(['kind','status','title','url','urlNormalized','urlHash','domain',
           'platform','description','note','selection','faviconUrl','imageUrl','areaId','tags',
           'projectId','pinned','source','capturedAt','reviewedAt','idea','decision','image',
-          'unfurl','ai','rulesApplied','attachments','createdAt','updatedAt','isDeleted','deletedAt'])
+          'unfurl','ai','rulesApplied','attachments','related','createdAt','updatedAt','isDeleted','deletedAt'])
         && x.keys().hasAll(['kind','status','title','note','tags','pinned','source','isDeleted'])
         && x.kind in ['link','note','image','idea','decision']
         && x.status in ['inbox','active','archived']
@@ -52,6 +52,7 @@ service cloud.firestore {
         && x.tags is list && x.tags.size() <= 20
         && x.pinned is bool
         && (!('attachments' in x) || (x.attachments is list && x.attachments.size() <= 20))
+        && (!('related' in x) || (x.related is list && x.related.size() <= 20))
         && softDeletable(x);
     }
 
@@ -177,6 +178,12 @@ service cloud.firestore {
 
       // R2 file metadata (v1.1 §3): written by the server after a verified upload.
       match /files/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      // Semantic memory (v1.1 §6.3): vectors written by the server, read by the owner for client-side search.
+      match /embeddings/{itemId} {
         allow read: if isOwner(uid);
         allow write: if false;
       }

@@ -12,6 +12,7 @@ import { SearchProvider } from "@/lib/search";
 import { SecurityBanner, StepUpHost } from "@/components/security/StepUp";
 import { ReminderTicker } from "@/components/shell/ReminderTicker";
 import { AiQueue } from "@/components/shell/AiQueue";
+import { EmbedQueue } from "@/components/shell/EmbedQueue";
 import { ListSkeleton } from "@/components/ui/states";
 
 // Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
@@ -64,6 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <StepUpHost />
         <ReminderTicker />
         <AiQueue />
+        <EmbedQueue />
       </SearchProvider>
     </UiProvider>
   );

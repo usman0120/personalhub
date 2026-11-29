@@ -54,3 +54,32 @@ test("Smart capture: AI added tags, description and key-point notes, then Undo",
   await expect(status).toHaveCount(0);
   await expect(noteBox).not.toHaveValue(/AI notes/);
 });
+
+test("Assistant: hybrid retrieval finds the saved item and cites it as a source", async ({ page }) => {
+  await signIn(page);
+  // The Assistant needs a chat model to resolve on the client; with AI_MOCK the key is never used.
+  await page.goto("/settings/ai");
+  await expect(page.getByRole("button", { name: "Add provider" })).toBeVisible();
+  await expect(page.getByText("No providers yet").or(page.getByRole("button", { name: /^Remove / }).first())).toBeVisible();
+  if (await page.getByText("No providers yet").isVisible()) {
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await page.getByLabel("API key").fill("mock-gemini-key-e2e");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 }); // first call compiles the route in dev
+    await expect(page.getByRole("button", { name: /^Remove / }).first()).toBeVisible();
+  }
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/"]').click();
+  const box = page.getByRole("textbox", { name: "Quick capture" });
+  const word = `zeppelin${Date.now() % 100000}`;
+  await box.fill(`idea: ${word} airship delivery service for Lahore`);
+  await box.press("Enter");
+  await expect(page.getByText(/saved to Inbox/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/assistant"]').click();
+  const input = page.getByRole("textbox", { name: /message/i });
+  await input.fill(`What did I save about ${word}?`);
+  await input.press("Enter");
+  const sources = page.getByLabel("Sources").last();
+  await expect(sources).toContainText(word, { timeout: 30_000 });
+  await sources.getByRole("button", { name: new RegExp(word) }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(new RegExp(word));
+});

@@ -25,6 +25,17 @@ export interface AIProvider {
   ping(model: string): Promise<{ latencyMs: number }>;
   /** Model ids this key can use for text generation (for the Settings › AI picker). */
   listModels(): Promise<string[]>;
+  /** v1.1 §6.3: unit-length embeddings (EMBED_DIMS) for documents or a search query. */
+  embed?(texts: string[], model: string, kind: "document" | "query"): Promise<{ vectors: number[][]; usage: Usage }>;
+}
+
+/** Stored vector size: small enough for Firestore + client-side cosine at personal scale. */
+export const EMBED_DIMS = 256;
+
+/** L2-normalises (truncated MRL vectors need it) and rounds to 4 decimals for compact storage. */
+export function normalizeVector(v: number[]): number[] {
+  const n = Math.hypot(...v) || 1;
+  return v.map((x) => Math.round((x / n) * 1e4) / 1e4);
 }
 
 const DEFAULT_BASE: Partial<Record<AiProviderType, string>> = {
@@ -214,6 +225,16 @@ export function openAiCompatible(id: string, type: AiProviderType, apiKey: strin
       const j = await (await http(`${base}/models`, { headers, timeoutMs: 15000 })).json();
       return ((j.data ?? []) as { id: string }[]).map((m) => m.id).sort();
     },
+    async embed(texts, m) {
+      const res = await http(`${base}/embeddings`, {
+        method: "POST", headers, timeoutMs: 20000,
+        body: JSON.stringify({ model: m, input: texts, dimensions: EMBED_DIMS }),
+      });
+      const j = await res.json();
+      const vectors = ((j.data ?? []) as { embedding: number[] }[]).map((e) => normalizeVector(e.embedding.slice(0, EMBED_DIMS)));
+      if (vectors.length !== texts.length) throw fail("UPSTREAM_ERROR", "The embedding model returned an unexpected response");
+      return { vectors, usage: { tokensIn: j.usage?.prompt_tokens ?? 0, tokensOut: 0 } };
+    },
   };
 }
 
@@ -225,6 +246,23 @@ export function gemini(id: string, apiKey: string): AIProvider {
   return {
     id,
     type: "gemini",
+    async embed(texts, m, kind) {
+      const res = await http(`${base}/${model(m)}:batchEmbedContents`, {
+        method: "POST", headers, timeoutMs: 20000,
+        body: JSON.stringify({
+          requests: texts.map((text) => ({
+            model: `models/${m.replace(/^models\//, "")}`,
+            content: { parts: [{ text }] },
+            taskType: kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT",
+            outputDimensionality: EMBED_DIMS,
+          })),
+        }),
+      });
+      const j = await res.json();
+      const vectors = ((j.embeddings ?? []) as { values: number[] }[]).map((e) => normalizeVector(e.values.slice(0, EMBED_DIMS)));
+      if (vectors.length !== texts.length) throw fail("UPSTREAM_ERROR", "The embedding model returned an unexpected response");
+      return { vectors, usage: { tokensIn: 0, tokensOut: 0 } };
+    },
     generateJSON(req) {
       return jsonWithRepair(req, async (system, user) => {
         const res = await http(`${base}/${model(req.model)}:generateContent`, {
@@ -323,10 +361,24 @@ export function anthropic(id: string, apiKey: string): AIProvider {
 }
 
 /** Deterministic provider for local dev and tests (AI_MOCK=1). */
+/** Mock embeddings: hashed bag of words, so items sharing words are "similar" (deterministic tests). */
+function mockVector(text: string): number[] {
+  const v = new Array<number>(EMBED_DIMS).fill(0);
+  for (const w of text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []) {
+    let h = 2166136261;
+    for (const c of w) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    v[Math.abs(h) % EMBED_DIMS]! += 1;
+  }
+  return normalizeVector(v.some(Boolean) ? v : [1, ...v.slice(1)]);
+}
+
 export function mockProvider(): AIProvider {
   return {
     id: "mock",
     type: "mock",
+    async embed(texts) {
+      return { vectors: texts.map(mockVector), usage: { tokensIn: 0, tokensOut: 0 } };
+    },
     async generateJSON<T>(req: GenerateJSONRequest<T>) {
       const text = req.user.map((p) => (p.type === "text" ? p.text : "")).join("\n");
       const candidates: unknown[] = [
@@ -350,9 +402,14 @@ export function mockProvider(): AIProvider {
     async *streamChat(req) {
       const last = req.messages[req.messages.length - 1]?.content ?? "";
       const url = /https?:\/\/\S+/.exec(last)?.[0];
+      // Cite the hub items the server provided (like the real prompt asks) so e2e can check Sources.
+      const hub = /Hub items \([^)]*\): (\[.*\])/.exec(req.system)?.[1];
+      const titles = hub ? (JSON.parse(hub) as { title: string }[]).slice(0, 2).map((i) => `"${i.title}"`) : [];
       const reply = url
         ? `This looks like a useful resource (${url}). It lists developer services with free tiers.\n\n\`\`\`actions\n${JSON.stringify([{ type: "create_item", payload: { url, title: "free-for.dev", kind: "link", areaId: "dev-resources", tags: ["free-tier", "hosting"], description: "List of SaaS, PaaS and IaaS offerings with free tiers." } }])}\n\`\`\``
-        : "I could not find anything about that in your hub.";
+        : titles.length
+          ? `From your hub: ${titles.join(" and ")}.`
+          : "I could not find anything about that in your hub.";
       for (const chunk of reply.match(/[\s\S]{1,24}/g) ?? []) yield chunk;
     },
     async ping() {

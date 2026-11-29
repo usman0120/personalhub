@@ -92,6 +92,8 @@ export const ItemSchema = z.object({
     sourceHash: z.string().optional(),
   }),
   rulesApplied: z.array(z.string()),
+  /** v1.1 §6.3: related items linked by the user or the Assistant (link_items). */
+  related: z.array(z.string()).max(20).optional(),
   /** v1.1 §3: ids of users/{uid}/files docs (R2 objects). Written by the server. */
   attachments: z.array(z.string()).max(20).optional(),
   ...syncFields,
@@ -173,6 +175,8 @@ export const AiSettingsSchema = z.object({
     extract: TaskModelSchema,
     vision: TaskModelSchema,
     chat: TaskModelSchema,
+    /** v1.1 §6.3: semantic memory (Gemini embedding by default). */
+    embed: TaskModelSchema.default(null),
   }),
   suggestOnCapture: z.boolean(),
   autoApply: z.object({
@@ -181,6 +185,8 @@ export const AiSettingsSchema = z.object({
     minConfidence: z.number().min(0).max(1),
   }),
   dailyRequestLimit: z.number().int().min(1).max(10000),
+  /** v1.1 §6.3: pinned "about me" (skills, goals) sent with Assistant chats for personal answers. */
+  profile: z.string().max(1000).default(""),
 });
 export type AiSettings = z.infer<typeof AiSettingsSchema>;
 
@@ -331,7 +337,11 @@ export const RuleSchema = z.object({
 });
 export type Rule = z.infer<typeof RuleSchema>;
 
-export const ActionTypeSchema = z.enum(["create_item", "update_item", "create_task", "create_project"]);
+export const ActionTypeSchema = z.enum([
+  "create_item", "update_item", "create_task", "create_project",
+  // v1.1 §6.3
+  "add_tags", "move_area", "append_note", "link_items",
+]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
 export const ProposedActionSchema = z.object({
   id: z.string(),
@@ -399,6 +409,8 @@ export const UpdateItemPayload = z.object({
 export const CreateTaskPayload = z.object({
   title: z.string().min(1).max(LIMITS.taskTitle),
   due: z.string().optional(),
+  /** ISO date-time or natural language ("tomorrow 9am"). */
+  remindAt: z.string().max(60).optional(),
   projectId: z.string().optional(),
   itemId: z.string().optional(),
 });
@@ -407,4 +419,10 @@ export const CreateProjectPayload = z.object({
   areaId: z.string().optional(),
   problem: z.string().max(LIMITS.brief).optional(),
   goal: z.string().max(LIMITS.brief).optional(),
+  /** v1.1 §6.3: task breakdown created with the project. */
+  tasks: z.array(z.string().min(1).max(LIMITS.taskTitle)).max(12).optional(),
 });
+export const AddTagsPayload = z.object({ itemId: z.string(), tags: z.array(z.string().max(40)).min(1).max(10) });
+export const MoveAreaPayload = z.object({ itemId: z.string(), areaId: z.string() });
+export const AppendNotePayload = z.object({ itemId: z.string(), text: z.string().min(1).max(4000) });
+export const LinkItemsPayload = z.object({ itemId: z.string(), relatedItemId: z.string() });

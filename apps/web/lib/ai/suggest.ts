@@ -146,6 +146,10 @@ export async function suggestForItem(uid: string, item: Item, settings: Settings
       },
       updatedAt: FieldValue.serverTimestamp(),
     });
+    // Keep semantic memory fresh (§6.3); best-effort, never fails the suggestion.
+    const fresh = { ...item, ...(auto?.patch ?? {}) } as Item;
+    // (awaited: a serverless function may stop as soon as the response is sent)
+    await import("./embed").then(({ embedItems }) => embedItems(uid, settings, [fresh])).catch(() => {});
     return { suggestion: rest, summary, autoApplied: Boolean(auto), appliedFields: auto?.applied ?? [] };
   } catch (e) {
     await itemRef

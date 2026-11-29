@@ -38,7 +38,17 @@ export const POST = route(["idToken"], async (req, auth) => {
   const p = parsed.data as Record<string, unknown>;
   const settings = await loadSettings(auth.uid);
   const areaOk = (id: unknown) => typeof id === "string" && settings.areas.some((a) => a.id === id);
-  let resultId: string;
+  let resultId = "";
+  /** Loads an item the Assistant may change: exists, not deleted, AI allowed for its area. */
+  const editable = async (itemId: string) => {
+    const ref = user.collection("items").doc(itemId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.isDeleted) throw fail("NOT_FOUND", "Item not found");
+    const area = settings.areas.find((a) => a.id === snap.data()?.areaId);
+    if (area && !area.aiAllowed) throw fail("FORBIDDEN", "AI is off for this area");
+    return { ref, data: snap.data()! };
+  };
+  const when = (raw?: string) => (raw ? (Number.isNaN(Date.parse(raw)) ? chrono.parseDate(raw, new Date(), { forwardDate: true }) : new Date(raw)) : null);
 
   switch (action.type) {
     case "create_item": {
@@ -86,11 +96,13 @@ export const POST = route(["idToken"], async (req, auth) => {
     case "create_task": {
       const dueRaw = p.due as string | undefined;
       const due = dueRaw ? (Number.isNaN(Date.parse(dueRaw)) ? chrono.parseDate(dueRaw, new Date(), { forwardDate: true }) : new Date(dueRaw)) : null;
+      const remind = when(p.remindAt as string | undefined);
       const ref = user.collection("tasks").doc();
       await ref.set({
         title: p.title, status: "todo", due: due ? Timestamp.fromDate(due) : null, dueHasTime: Boolean(dueRaw && /T\d\d:/.test(dueRaw)),
         priority: 2, projectId: (p.projectId as string) ?? null, itemId: (p.itemId as string) ?? null, areaId: null,
-        source: "ai", completedAt: null, isDeleted: false, deletedAt: null, createdAt: ts(), updatedAt: ts(),
+        source: "ai", completedAt: null, remindAt: remind ? Timestamp.fromDate(remind) : null, notifiedAt: null,
+        isDeleted: false, deletedAt: null, createdAt: ts(), updatedAt: ts(),
       });
       resultId = ref.id;
       break;
@@ -102,7 +114,52 @@ export const POST = route(["idToken"], async (req, auth) => {
         problem: (p.problem as string) ?? "", goal: (p.goal as string) ?? "", doneWhen: "", deadline: null, links: [],
         lastActivityAt: ts(), isDeleted: false, deletedAt: null, createdAt: ts(), updatedAt: ts(),
       });
+      // Task breakdown (§6.3 "create_project with a task breakdown").
+      const titles = (p.tasks as string[] | undefined) ?? [];
+      if (titles.length) {
+        const batch = user.firestore.batch();
+        for (const title of titles) {
+          batch.set(user.collection("tasks").doc(), {
+            title, status: "todo", due: null, dueHasTime: false, priority: 2, projectId: ref.id, itemId: null, areaId: null,
+            source: "ai", completedAt: null, remindAt: null, notifiedAt: null, isDeleted: false, deletedAt: null, createdAt: ts(), updatedAt: ts(),
+          });
+        }
+        await batch.commit();
+      }
       resultId = ref.id;
+      break;
+    }
+    case "add_tags": {
+      const { ref, data } = await editable(p.itemId as string);
+      const tags = cleanTags([...((data.tags as string[]) ?? []), ...(p.tags as string[])]);
+      await ref.update({ tags, updatedAt: ts() });
+      await touchTags(auth.uid, tags);
+      resultId = ref.id;
+      break;
+    }
+    case "move_area": {
+      if (!areaOk(p.areaId)) throw fail("INVALID_INPUT", "Unknown area");
+      const target = settings.areas.find((a) => a.id === p.areaId);
+      if (target && !target.aiAllowed) throw fail("FORBIDDEN", "AI can't move items into an area with AI turned off");
+      const { ref } = await editable(p.itemId as string);
+      await ref.update({ areaId: p.areaId, updatedAt: ts() });
+      resultId = ref.id;
+      break;
+    }
+    case "append_note": {
+      const { ref, data } = await editable(p.itemId as string);
+      const note = `${String(data.note ?? "").trimEnd()}\n\n${String(p.text).trim()}`.trim().slice(0, 20000);
+      await ref.update({ note, updatedAt: ts() });
+      resultId = ref.id;
+      break;
+    }
+    case "link_items": {
+      const a = await editable(p.itemId as string);
+      const b = await editable(p.relatedItemId as string);
+      if (a.ref.id === b.ref.id) throw fail("INVALID_INPUT", "Can't link an item to itself");
+      await a.ref.update({ related: FieldValue.arrayUnion(b.ref.id), updatedAt: ts() });
+      await b.ref.update({ related: FieldValue.arrayUnion(a.ref.id), updatedAt: ts() });
+      resultId = a.ref.id;
       break;
     }
   }

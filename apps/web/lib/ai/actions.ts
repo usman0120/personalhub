@@ -1,6 +1,6 @@
 import {
   AddTagsPayload, AppendNotePayload, CreateItemPayload, CreateProjectPayload, CreateTaskPayload, LinkItemsPayload,
-  MoveAreaPayload, UpdateItemPayload, type ActionType, type Settings,
+  MoveAreaPayload, SetOpportunityStatusPayload, UpdateItemPayload, type ActionType, type Settings,
 } from "@personalhub/shared";
 import type { z } from "zod";
 
@@ -13,6 +13,7 @@ export const ACTION_SCHEMAS: Record<ActionType, z.ZodType> = {
   move_area: MoveAreaPayload,
   append_note: AppendNotePayload,
   link_items: LinkItemsPayload,
+  set_opportunity_status: SetOpportunityStatusPayload,
 };
 
 /** Splits the reply text from the trailing ```actions block and validates each proposal. */

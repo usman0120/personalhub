@@ -153,6 +153,17 @@ export const POST = route(["idToken"], async (req, auth) => {
       resultId = ref.id;
       break;
     }
+    case "set_opportunity_status": {
+      const { ref, data } = await editable(p.itemId as string);
+      if (data.kind !== "opportunity") throw fail("INVALID_INPUT", "That item isn't an opportunity");
+      await ref.update({
+        "opportunity.status": p.status,
+        ...(p.nextStep ? { "opportunity.nextStep": p.nextStep } : {}),
+        updatedAt: ts(),
+      });
+      resultId = ref.id;
+      break;
+    }
     case "link_items": {
       const a = await editable(p.itemId as string);
       const b = await editable(p.relatedItemId as string);

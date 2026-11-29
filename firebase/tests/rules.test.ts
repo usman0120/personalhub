@@ -272,3 +272,11 @@ describe("embeddings + related (v1.1 §6.3)", () => {
     await assertFails(setDoc(doc(owner(), "users/u1/items/r2"), item({ related: Array.from({ length: 21 }, (_, i) => `x${i}`) })));
   });
 });
+
+describe("opportunities (v1.1 §6.4)", () => {
+  it("opportunity items validate status and a timestamp deadline", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "users/u1/items/o1"), item({ kind: "opportunity", opportunity: { type: "internship", status: "saved", deadline: Timestamp.now() } })));
+    await assertFails(setDoc(doc(owner(), "users/u1/items/o2"), item({ kind: "opportunity", opportunity: { type: "job", status: "won" } })));
+    await assertFails(setDoc(doc(owner(), "users/u1/items/o3"), item({ kind: "opportunity", opportunity: { type: "job", status: "saved", deadline: "friday" } })));
+  });
+});

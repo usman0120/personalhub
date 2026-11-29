@@ -331,3 +331,17 @@ describe("reminders and notifications (v1.1 §4)", () => {
     expect(b.body).toBe("1 due today: Ship v1.1 · 1 overdue · 4 in Inbox · 1 renewal this week");
   });
 });
+
+import { closingSoon, opportunityAlerts } from "./notify";
+describe("opportunities (v1.1 §6.4)", () => {
+  const now = Date.parse("2026-11-29T10:00:00+05:00");
+  const opp = (id: string, days: number, status = "saved") =>
+    ({ id, title: id, kind: "opportunity", isDeleted: false, opportunity: { type: "internship", status, deadline: now + days * 86_400_000 } }) as never;
+  it("alerts 3 days and 1 day before a deadline, skipping closed ones", () => {
+    const out = opportunityAlerts([opp("a", 3), opp("b", 1), opp("c", 2), opp("d", 1, "rejected")], now, "Asia/Karachi");
+    expect(out.map((o) => [(o.item as { id: string }).id, o.days])).toEqual([["a", 3], ["b", 1]]);
+  });
+  it("lists open opportunities closing within 7 days, soonest first", () => {
+    expect(closingSoon([opp("x", 6), opp("y", 2), opp("z", 9), opp("w", 1, "closed")], now).map((i) => (i as { id: string }).id)).toEqual(["y", "x"]);
+  });
+});

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, AI_PROVIDER_TYPES, AI_STATUSES, IDEA_STAGES, ITEM_KINDS,
+  ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, AI_PROVIDER_TYPES, AI_STATUSES, IDEA_STAGES, ITEM_KINDS, OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES,
   ITEM_SOURCES, ITEM_STATUSES, LIMITS, PLATFORMS, PROJECT_STATUSES, SIGN_IN_METHODS, TASK_STATUSES,
   TOKEN_SCOPES, TWO_FACTOR_TYPES, UNFURL_STATUSES,
 } from "../constants";
@@ -27,12 +27,35 @@ const syncFields = {
   deletedAt: NullableMillis,
 };
 
+/** v1.1 §6.4 opportunity fields (on items of kind "opportunity"). */
+export const OpportunitySchema = z.object({
+  organisation: z.string().max(120).optional(),
+  type: z.enum(OPPORTUNITY_TYPES),
+  deadline: z.number().nullable().optional(),
+  location: z.string().max(120).optional(),
+  remote: z.boolean().optional(),
+  status: z.enum(OPPORTUNITY_STATUSES),
+  nextStep: z.string().max(300).optional(),
+});
+export type Opportunity = z.infer<typeof OpportunitySchema>;
+
 export const SuggestionSchema = z.object({
   title: z.string().max(120).optional(),
   description: z.string().max(400).optional(),
   summary: z.string().max(1200).optional(),
-  kind: z.enum(["link", "note", "idea", "decision"]).optional(),
+  kind: z.enum(["link", "note", "idea", "decision", "opportunity"]).optional(),
   areaId: z.string().optional(),
+  /** When kind is "opportunity": what the content says about it (deadline as an ISO date). */
+  opportunity: z
+    .object({
+      organisation: z.string().max(120).optional(),
+      type: z.enum(OPPORTUNITY_TYPES).optional(),
+      deadline: z.string().max(40).optional(),
+      location: z.string().max(120).optional(),
+      remote: z.boolean().optional(),
+      requirements: z.array(z.string().max(200)).max(6).optional(),
+    })
+    .optional(),
   tags: z.array(z.string().max(40)).max(6).optional(),
   tasks: z.array(z.object({ title: z.string().max(200), due: z.string().optional() })).max(5).optional(),
   /** v1.1 §6.2: 3–5 key points, written to the note's "AI notes" section when auto-applied. */
@@ -92,6 +115,7 @@ export const ItemSchema = z.object({
     sourceHash: z.string().optional(),
   }),
   rulesApplied: z.array(z.string()),
+  opportunity: OpportunitySchema.optional(),
   /** v1.1 §6.3: related items linked by the user or the Assistant (link_items). */
   related: z.array(z.string()).max(20).optional(),
   /** v1.1 §3: ids of users/{uid}/files docs (R2 objects). Written by the server. */
@@ -341,6 +365,8 @@ export const ActionTypeSchema = z.enum([
   "create_item", "update_item", "create_task", "create_project",
   // v1.1 §6.3
   "add_tags", "move_area", "append_note", "link_items",
+  // v1.1 §6.4
+  "set_opportunity_status",
 ]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
 export const ProposedActionSchema = z.object({
@@ -426,3 +452,4 @@ export const AddTagsPayload = z.object({ itemId: z.string(), tags: z.array(z.str
 export const MoveAreaPayload = z.object({ itemId: z.string(), areaId: z.string() });
 export const AppendNotePayload = z.object({ itemId: z.string(), text: z.string().min(1).max(4000) });
 export const LinkItemsPayload = z.object({ itemId: z.string(), relatedItemId: z.string() });
+export const SetOpportunityStatusPayload = z.object({ itemId: z.string(), status: z.enum(OPPORTUNITY_STATUSES), nextStep: z.string().max(300).optional() });

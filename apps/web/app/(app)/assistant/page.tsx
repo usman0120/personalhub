@@ -17,6 +17,7 @@ import { useSearchIndex } from "@/lib/search";
 import { useUi } from "@/components/shell/UiProvider";
 import { Markdown } from "@/components/item/inputs";
 import { hybridContext } from "@/lib/ai/semantic";
+import { closingSoon } from "@personalhub/shared";
 import { compressImage } from "@/lib/image";
 import { relativeTime, toastError } from "@/lib/ui";
 import { Button, cn, Input, Spinner, Textarea } from "@/components/ui/primitives";
@@ -35,6 +36,7 @@ const EXAMPLES = [
 const ACTION_LABEL: Record<ProposedAction["type"], string> = {
   create_item: "Save to Library", update_item: "Update item", create_task: "Create task", create_project: "Create project",
   add_tags: "Add tags", move_area: "Move to area", append_note: "Add to note", link_items: "Link items",
+  set_opportunity_status: "Update opportunity",
 };
 
 function ActionCard({ action, conversationId, messageId }: { action: ProposedAction; conversationId: string; messageId: string }) {
@@ -143,7 +145,12 @@ function AssistantScreen() {
         ? index.search(queryText, { combineWith: "OR", filter: (r) => r.type === "item" }).slice(0, 12).map((r) => r.refId as string)
         : [];
       // Hybrid retrieval (§6.3): keyword + semantic, fused; falls back to keyword-only.
-      const contextItemIds = queryText ? await hybridContext(keywordIds, queryText) : [];
+      let contextItemIds = queryText ? await hybridContext(keywordIds, queryText) : [];
+      if (/opportunit|deadline|internship|scholarship|job/i.test(text)) {
+        // §6.4: questions about opportunities get the open ones, soonest deadline first.
+        const opps = closingSoon(stores.items.all(), Date.now(), 60).map((i) => i.id);
+        contextItemIds = [...new Set([...opps.slice(0, 8), ...contextItemIds])].slice(0, 12);
+      }
       setStreaming({ text: "", contextIds: contextItemIds });
       const res = await fetch("/api/ai/chat", {
         method: "POST",

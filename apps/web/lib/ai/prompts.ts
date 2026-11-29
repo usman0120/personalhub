@@ -10,6 +10,9 @@ Rules:
 - Do not invent facts that are not in the input. If the input is only a URL with no
   content (e.g. an Instagram reel behind a login wall), describe only what can be inferred
   from the URL/platform and the user's note, and lower confidence.
+- kind "opportunity": when it is a job, internship, freelance lead, program or scholarship the user
+  could apply to. Then fill opportunity {organisation, type, deadline (ISO date, only if stated),
+  location, remote, requirements (max 6 short items)}. Never guess a deadline.
 - tasks: only if the user's note or the content clearly implies an action; add an ISO date as due
   when one is stated (e.g. an application deadline).
 - summary: only when the content is long (more than a few paragraphs); otherwise omit.
@@ -48,4 +51,5 @@ Allowed action types and payloads:
 - move_area {itemId, areaId}
 - append_note {itemId, text}
 - link_items {itemId, relatedItemId}
+- set_opportunity_status {itemId, status: saved|applying|applied|interview|offer|rejected|closed, nextStep?}
 Use only areaIds from the provided list and itemIds from the provided hub items. Omit the block when no action helps.`;

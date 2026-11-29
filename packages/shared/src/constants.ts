@@ -1,4 +1,8 @@
-export const ITEM_KINDS = ["link", "note", "image", "idea", "decision"] as const;
+export const ITEM_KINDS = ["link", "note", "image", "idea", "decision", "opportunity"] as const;
+
+/** v1.1 §6.4 opportunities (jobs, internships, freelance leads, programs, scholarships). */
+export const OPPORTUNITY_TYPES = ["job", "internship", "freelance", "program", "scholarship", "other"] as const;
+export const OPPORTUNITY_STATUSES = ["saved", "applying", "applied", "interview", "offer", "rejected", "closed"] as const;
 export const ITEM_STATUSES = ["inbox", "active", "archived"] as const;
 export const PLATFORMS = [
   "web", "instagram", "linkedin", "facebook", "tiktok", "youtube", "x", "github", "reddit", "medium", "other",

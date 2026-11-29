@@ -38,10 +38,13 @@ service cloud.firestore {
     function validItem(x) {
       return x.keys().hasOnly(['kind','status','title','url','urlNormalized','urlHash','domain',
           'platform','description','note','selection','faviconUrl','imageUrl','areaId','tags',
-          'projectId','pinned','source','capturedAt','reviewedAt','idea','decision','image',
+          'projectId','pinned','source','capturedAt','reviewedAt','idea','decision','image','opportunity',
           'unfurl','ai','rulesApplied','attachments','related','createdAt','updatedAt','isDeleted','deletedAt'])
         && x.keys().hasAll(['kind','status','title','note','tags','pinned','source','isDeleted'])
-        && x.kind in ['link','note','image','idea','decision']
+        && x.kind in ['link','note','image','idea','decision','opportunity']
+        && (!('opportunity' in x) || (x.opportunity is map
+              && x.opportunity.status in ['saved','applying','applied','interview','offer','rejected','closed']
+              && optTs(x.opportunity.get('deadline', null))))
         && x.status in ['inbox','active','archived']
         && x.source in ['web','extension','share','import','api','assistant']
         && str(x.title, 300)

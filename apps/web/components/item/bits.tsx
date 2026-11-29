@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  Archive, ArrowUpRight, Bookmark, Edit3, FileText, FolderInput, Image as ImageIcon, Inbox, Lightbulb,
+  Archive, ArrowUpRight, Bookmark, Briefcase, Edit3, FileText, FolderInput, Image as ImageIcon, Inbox, Lightbulb,
   Link2, MoreHorizontal, Pin, PinOff, Scale, Sparkles, Tag, Trash2,
 } from "lucide-react";
 import { PLATFORM_LABELS, type Area, type Item, type ItemKind } from "@personalhub/shared";
@@ -12,10 +12,10 @@ import { Badge, Button, cn, Input } from "@/components/ui/primitives";
 import { Menu, MenuItem, MenuSeparator, MenuSub, Dialog } from "@/components/ui/overlay";
 
 export const KIND_ICON: Record<ItemKind, typeof Link2> = {
-  link: Link2, note: FileText, image: ImageIcon, idea: Lightbulb, decision: Scale,
+  link: Link2, note: FileText, image: ImageIcon, idea: Lightbulb, decision: Scale, opportunity: Briefcase,
 };
 export const KIND_LABEL: Record<ItemKind, string> = {
-  link: "Link", note: "Note", image: "Image", idea: "Idea", decision: "Decision",
+  link: "Link", note: "Note", image: "Image", idea: "Idea", decision: "Decision", opportunity: "Opportunity",
 };
 
 /** Favicon with graceful fallback to the kind icon. */

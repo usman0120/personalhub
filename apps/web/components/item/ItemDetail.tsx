@@ -20,6 +20,7 @@ import { Markdown, TagInput } from "./inputs";
 import { SuggestionChips } from "./Suggestions";
 import { BlobImage } from "./BlobImage";
 import { Attachments } from "./Attachments";
+import { OpportunityFields } from "./OpportunityFields";
 
 /** Debounced autosave for a text field (800 ms). */
 function useAutosave(item: Item | undefined, field: "note" | "title", delay = 800) {
@@ -265,6 +266,8 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
             )}
           </section>
         ) : null}
+
+        {item.kind === "opportunity" ? <OpportunityFields item={item} /> : null}
 
         {item.kind === "decision" ? (
           <section className="space-y-3 rounded-lg border p-3">

@@ -1,4 +1,4 @@
-import type { Account, NotificationSettings, Task } from "./schemas/entities";
+import type { Account, Item, NotificationSettings, Task } from "./schemas/entities";
 
 /** Local calendar parts of `ms` in an IANA time zone. */
 export function zonedParts(ms: number, timeZone: string) {
@@ -75,3 +75,23 @@ export function buildBriefing(input: { tasks: Task[]; inboxCount: number; accoun
 }
 
 export const isSundayIn = (now: number, timeZone: string) => zonedParts(now, timeZone).weekday === "Sun";
+
+/** Open opportunities whose deadline is in exactly 3 or 1 local days (§4.2). */
+export function opportunityAlerts(items: Item[], now: number, timeZone: string): Array<{ item: Item; days: 3 | 1 }> {
+  const out: Array<{ item: Item; days: 3 | 1 }> = [];
+  for (const i of items) {
+    const o = i.opportunity;
+    if (i.isDeleted || i.kind !== "opportunity" || !o?.deadline || ["rejected", "closed", "offer"].includes(o.status)) continue;
+    const d = daysUntil(o.deadline, now, timeZone);
+    if (d === 3 || d === 1) out.push({ item: i, days: d });
+  }
+  return out;
+}
+
+/** Open opportunities closing within `days` (for the weekly review and Home). */
+export function closingSoon(items: Item[], now: number, days = 7): Item[] {
+  return items
+    .filter((i) => !i.isDeleted && i.kind === "opportunity" && i.opportunity?.deadline && !["rejected", "closed", "offer"].includes(i.opportunity.status))
+    .filter((i) => i.opportunity!.deadline! >= now - 86_400_000 && i.opportunity!.deadline! <= now + days * 86_400_000)
+    .sort((a, b) => a.opportunity!.deadline! - b.opportunity!.deadline!);
+}

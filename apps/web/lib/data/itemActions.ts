@@ -66,7 +66,21 @@ export async function acceptSuggestion(item: Item, fields?: ChipField[], tagSubs
   const patch: Partial<Item> = {};
   if (want("title") && s.title) patch.title = s.title;
   if (want("description") && s.description) patch.description = s.description;
-  if (want("kind") && s.kind) patch.kind = s.kind;
+  if (want("kind") && s.kind) {
+    patch.kind = s.kind;
+    // §6.4: accepting "Opportunity" also takes what the AI read (organisation, deadline…).
+    if (s.kind === "opportunity" && !item.opportunity) {
+      const o = s.opportunity ?? {};
+      const deadline = o.deadline && !Number.isNaN(Date.parse(o.deadline)) ? Date.parse(o.deadline) : null;
+      patch.opportunity = {
+        type: o.type ?? "other", status: "saved", deadline,
+        ...(o.organisation ? { organisation: o.organisation } : {}),
+        ...(o.location ? { location: o.location } : {}),
+        ...(o.remote !== undefined ? { remote: o.remote } : {}),
+        ...(o.requirements?.length ? { nextStep: `Check requirements: ${o.requirements.slice(0, 3).join("; ")}`.slice(0, 300) } : {}),
+      };
+    }
+  }
   if (want("areaId") && s.areaId) patch.areaId = s.areaId;
   if (want("tags") && s.tags?.length) patch.tags = cleanTags([...item.tags, ...(tagSubset ?? s.tags)]);
   if (want("tasks") && s.tasks?.length) {

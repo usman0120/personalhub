@@ -2,8 +2,8 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import {
-  AccountSchema, buildBriefing, DEFAULT_NOTIFICATION_SETTINGS, dueReminders, isSundayIn, renewalAlerts, TaskSchema,
-  type Account, type NotificationSettings, type Task,
+  AccountSchema, buildBriefing, closingSoon, DEFAULT_NOTIFICATION_SETTINGS, dueReminders, isSundayIn, ItemSchema,
+  opportunityAlerts, renewalAlerts, TaskSchema, type Account, type Item, type NotificationSettings, type Task,
 } from "@personalhub/shared";
 import { adminAuth, fromAdmin } from "@/lib/firebase/admin";
 import { fail, ownerEmails, userRef } from "@/lib/api/server";
@@ -76,13 +76,27 @@ export async function dailyRun(uid: string, now = Date.now()) {
       if (ok !== null) result.renewals++;
     }
   }
+  // §6.4: opportunity deadlines 3 days and 1 day ahead (same switch as renewals).
+  const oppSnap = await userRef(uid).collection("items").where("kind", "==", "opportunity").where("isDeleted", "==", false).get();
+  const opportunities: Item[] = oppSnap.docs
+    .map((d) => ItemSchema.safeParse({ id: d.id, ...fromAdmin<object>(d.data()) }))
+    .filter((r) => r.success)
+    .map((r) => r.data!);
+  if (n.renewals) {
+    for (const { item, days } of opportunityAlerts(opportunities, now, tz)) {
+      const sent = await pushToOwner(uid, { title: `Deadline ${days === 1 ? "tomorrow" : "in 3 days"}`, body: `${item.title}${item.opportunity?.organisation ? ` · ${item.opportunity.organisation}` : ""}`, link: `/item/${item.id}`, tag: `opp-${item.id}` }, { now });
+      if (sent !== null) result.renewals++;
+    }
+  }
   if (n.briefing) {
     const inbox = await userRef(uid).collection("items").where("status", "==", "inbox").where("isDeleted", "==", false).count().get();
     const b = buildBriefing({ tasks, inboxCount: inbox.data().count, accounts }, now, tz);
     result.briefing = (await pushToOwner(uid, { title: b.title, body: b.body, link: "/", tag: "briefing" }, { now })) !== null;
   }
   if (n.weeklyReview && isSundayIn(now, tz)) {
-    result.weekly = (await pushToOwner(uid, { title: "Weekly review", body: "Ten minutes to clear the Inbox and plan the week.", link: "/inbox", tag: "weekly" }, { now })) !== null;
+    const soon = closingSoon(opportunities, now, 7).length;
+    const body = `Ten minutes to clear the Inbox and plan the week.${soon ? ` ${soon} opportunit${soon === 1 ? "y closes" : "ies close"} in the next 7 days.` : ""}`;
+    result.weekly = (await pushToOwner(uid, { title: "Weekly review", body, link: "/inbox", tag: "weekly" }, { now })) !== null;
   }
   // Smart capture queue (§6.8): up to 20 pending items per run, inside the normal AI budget.
   const pending = await userRef(uid).collection("items").where("ai.status", "==", "pending").limit(20).get();

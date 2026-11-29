@@ -142,3 +142,19 @@ describe("admin env normalisation", async () => {
     expect(unquote('"x')).toBe('"x');
   });
 });
+
+describe("AI provider transient errors", () => {
+  it("retries a 503 and succeeds; reports 'busy' when it persists", async () => {
+    const { gemini } = await import("@/lib/ai/providers");
+    const { vi } = await import("vitest");
+    const ok = () => new Response("{}", { status: 200 });
+    const busy = () => new Response("{}", { status: 503 });
+    const f = vi.fn().mockResolvedValueOnce(busy()).mockResolvedValueOnce(ok());
+    vi.stubGlobal("fetch", f);
+    await expect(gemini("g", "k").ping("m")).resolves.toHaveProperty("latencyMs");
+    expect(f).toHaveBeenCalledTimes(2);
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => busy()));
+    await expect(gemini("g", "k").ping("m")).rejects.toThrow(/busy/);
+    vi.unstubAllGlobals();
+  }, 15000);
+});

@@ -32,11 +32,29 @@ const DEFAULT_BASE: Partial<Record<AiProviderType, string>> = {
   openrouter: "https://openrouter.ai/api/v1",
 };
 
+const TRANSIENT = new Set([500, 502, 503, 504]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Provider fetch with one overall timeout. Free tiers often answer 503 "model overloaded" for a few
+ * seconds, so transient 5xx responses are retried twice with a short backoff inside that budget.
+ */
 async function http(url: string, init: RequestInit & { timeoutMs?: number }): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? 15000);
+  const budget = init.timeoutMs ?? 15000;
+  const deadline = Date.now() + budget;
+  const timer = setTimeout(() => controller.abort(), budget);
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal, redirect: "error" });
+    let res = await fetch(url, { ...init, signal: controller.signal, redirect: "error" });
+    for (const wait of [800, 2000]) {
+      if (!TRANSIENT.has(res.status) || Date.now() + wait > deadline - 2000) break;
+      await res.body?.cancel().catch(() => {});
+      await sleep(wait);
+      res = await fetch(url, { ...init, signal: controller.signal, redirect: "error" });
+    }
+    if (TRANSIENT.has(res.status)) {
+      throw fail("UPSTREAM_ERROR", `The AI model is busy right now (${res.status}). Try again in a minute, or choose a lighter model in Settings › AI`);
+    }
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get("retry-after")) || 30;
       throw fail("RATE_LIMITED", `The AI provider is rate limiting. Try again in ${retryAfter}s`, { retryAfter });

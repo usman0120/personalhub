@@ -138,3 +138,12 @@ export const FileCompleteInput = z.object({ fileId: z.string().regex(/^[A-Za-z0-
 // v1.1 §6.3 semantic memory
 export const EmbedItemsInput = z.object({ itemIds: z.array(z.string().min(1).max(128)).min(1).max(20) });
 export const EmbedQueryInput = z.object({ text: z.string().min(1).max(2000) });
+
+// v1.1 §6.5 writing help
+export const WRITE_ACTIONS = ["improve", "shorten", "professional", "translate", "tasks", "reply"] as const;
+export const AiWriteInput = z.object({
+  itemId: z.string().min(1).max(128),
+  action: z.enum(WRITE_ACTIONS),
+  text: z.string().min(1).max(8000),
+});
+export const WriteResultSchema = z.object({ text: z.string().max(12000) });

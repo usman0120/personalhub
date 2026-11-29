@@ -345,3 +345,14 @@ describe("opportunities (v1.1 §6.4)", () => {
     expect(closingSoon([opp("x", 6), opp("y", 2), opp("z", 9), opp("w", 1, "closed")], now).map((i) => (i as { id: string }).id)).toEqual(["y", "x"]);
   });
 });
+
+import { wordDiff } from "./diff";
+describe("wordDiff (v1.1 §6.5)", () => {
+  it("marks removed and added words and round-trips both sides", () => {
+    const d = wordDiff("I has a apple today", "I have an apple today");
+    expect(d.filter((p) => p.type !== "add").map((p) => p.text).join("")).toBe("I has a apple today");
+    expect(d.filter((p) => p.type !== "del").map((p) => p.text).join("")).toBe("I have an apple today");
+    expect(d.some((p) => p.type === "del" && p.text.includes("has"))).toBe(true);
+    expect(wordDiff("same", "same")).toEqual([{ type: "same", text: "same" }]);
+  });
+});

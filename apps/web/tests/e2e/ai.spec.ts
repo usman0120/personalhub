@@ -83,3 +83,26 @@ test("Assistant: hybrid retrieval finds the saved item and cites it as a source"
   await sources.getByRole("button", { name: new RegExp(word) }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(new RegExp(word));
 });
+
+test("Writing help: improve shows a diff; Accept updates the note, Discard leaves it", async ({ page }) => {
+  await signIn(page);
+  const title = `write ${Date.now()}`;
+  const box = page.getByRole("textbox", { name: "Quick capture" });
+  await box.fill(`note: ${title}`);
+  await box.press("Enter");
+  await expect(page.getByText(/saved to Inbox/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/inbox"]').click();
+  await page.getByRole("main").getByRole("button", { name: title }).first().click();
+  const note = page.getByRole("textbox", { name: "Note" });
+  await note.fill("teh plan is simple");
+  await page.getByRole("button", { name: "Writing help" }).click();
+  await page.getByRole("menuitem", { name: "Improve writing" }).click();
+  const diff = page.getByLabel("Proposed change");
+  await expect(diff).toContainText("The plan is simple", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(note).toHaveValue("teh plan is simple");
+  await page.getByRole("button", { name: "Writing help" }).click();
+  await page.getByRole("menuitem", { name: "Improve writing" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
+  await expect(note).toHaveValue("The plan is simple");
+});

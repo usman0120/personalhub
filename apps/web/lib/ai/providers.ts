@@ -392,6 +392,8 @@ export function mockProvider(): AIProvider {
         },
         { ocrText: "Sample text from screenshot", description: "A screenshot.", suggestedTitle: "Screenshot" },
         { tasks: [{ title: "Follow up" }] },
+        // Writing help: a visible, deterministic rewrite of the text after "Text:".
+        { text: (text.split("Text:").pop() ?? "").trim().replace(/\bteh\b/g, "the").replace(/^./, (c) => c.toUpperCase()) },
       ];
       for (const c of candidates) {
         const r = req.schema.safeParse(c);

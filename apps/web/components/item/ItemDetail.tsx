@@ -21,6 +21,7 @@ import { SuggestionChips } from "./Suggestions";
 import { BlobImage } from "./BlobImage";
 import { Attachments } from "./Attachments";
 import { OpportunityFields } from "./OpportunityFields";
+import { WritingHelp } from "./WritingHelp";
 
 /** Debounced autosave for a text field (800 ms). */
 function useAutosave(item: Item | undefined, field: "note" | "title", delay = 800) {
@@ -143,6 +144,8 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
   const { docs: projects } = useLive("projects");
   const [title, setTitle] = useAutosave(item, "title");
   const [note, setNote] = useAutosave(item, "note");
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const aiSettings = useSettings().ai;
   const [preview, setPreview] = useState(false);
   const secrets = useMemo(() => findSecrets(note), [note]);
 
@@ -303,9 +306,12 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
         <section>
           <div className="mb-1.5 flex items-center justify-between">
             <h3 className="text-xs font-medium text-muted-foreground uppercase">Note</h3>
-            <Button size="sm" variant="ghost" onClick={() => setPreview((p) => !p)}>
-              {preview ? <Pencil /> : <Eye />} {preview ? "Edit" : "Preview"}
-            </Button>
+            <div className="flex items-center gap-1">
+              {aiSettings.enabled && !(area && !area.aiAllowed) && !preview ? <WritingHelp item={item} note={note} setNote={setNote} textarea={noteRef} /> : null}
+              <Button size="sm" variant="ghost" onClick={() => setPreview((p) => !p)}>
+                {preview ? <Pencil /> : <Eye />} {preview ? "Edit" : "Preview"}
+              </Button>
+            </div>
           </div>
           {secrets.length ? (
             <div role="alert" className="mb-2 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-[13px]">
@@ -316,7 +322,7 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
           {preview ? (
             note ? <Markdown className="min-h-24 rounded-md border px-3 py-2">{note}</Markdown> : <p className="text-[13px] text-muted-foreground">Nothing yet.</p>
           ) : (
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write in Markdown…" className="min-h-32 font-[inherit] text-[13.5px]" aria-label="Note" />
+            <Textarea ref={noteRef} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write in Markdown…" className="min-h-32 font-[inherit] text-[13.5px]" aria-label="Note" />
           )}
         </section>
 

@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { collection, documentId, getDocs, query, where } from "firebase/firestore";
 import { toast } from "sonner";
-import { Info, Plus, Trash2, Zap } from "lucide-react";
-import { AI_PROVIDER_TYPES, AI_TASKS, slugify, type AiProviderType, type AiSettings } from "@personalhub/shared";
+import { Check, Info, Plus, Trash2, X, Zap } from "lucide-react";
+import { AI_PROVIDER_TYPES, AI_TASKS, resolveTaskModel, slugify, type AiProviderType, type AiSettings } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { updateSettings, uid } from "@/lib/data/repos";
 import { firestore } from "@/lib/firebase/client";
@@ -80,6 +80,7 @@ export function AiSection() {
   const ai = settings.ai;
   const [addOpen, setAddOpen] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
+  const [taskResults, setTaskResults] = useState<Partial<Record<(typeof AI_TASKS)[number], { ok: boolean; msg: string } | "running">>>({});
   const usage = useMonthUsage();
   // Model ids each provider's key can use, loaded once per provider to suggest valid ids.
   const [models, setModels] = useState<Record<string, string[]>>({});
@@ -109,6 +110,19 @@ export function AiSection() {
     } finally {
       setTesting(null);
     }
+  };
+  const testAll = async () => {
+    setTaskResults(Object.fromEntries(AI_TASKS.map((t) => [t, "running"])));
+    await Promise.all(
+      AI_TASKS.map(async (task) => {
+        try {
+          const r = await api<{ latencyMs: number; model: string }>("/api/ai/test", { body: { task } });
+          setTaskResults((m) => ({ ...m, [task]: { ok: true, msg: `${r.model} · ${r.latencyMs} ms` } }));
+        } catch (e) {
+          setTaskResults((m) => ({ ...m, [task]: { ok: false, msg: errorMessage(e) } }));
+        }
+      }),
+    );
   };
   const remove = async (providerId: string) => {
     try {
@@ -159,17 +173,23 @@ export function AiSection() {
           {list.map((m) => <option key={m} value={m} />)}
         </datalist>
       ))}
-      <h3 className="mt-6 mb-2 text-[13.5px] font-semibold">Models per task</h3>
+      <div className="mt-6 mb-2 flex items-center justify-between">
+        <h3 className="text-[13.5px] font-semibold">Models per task</h3>
+        <Button size="sm" variant="outline" disabled={!ai.enabled || !ai.providers.length || Object.values(taskResults).includes("running")} onClick={() => void testAll()}><Zap /> Test all tasks</Button>
+      </div>
       <div className="divide-y rounded-lg border">
         {AI_TASKS.map((t) => {
           const tm = ai.taskModels[t];
+          const resolved = resolveTaskModel(ai, t);
+          const result = taskResults[t];
           return (
             <div key={t} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[100px_1fr_1fr] sm:items-center">
               <div>
                 <p className="text-[13px] font-medium capitalize">{t}</p>
+                {!resolved ? <span className="mt-0.5 inline-block rounded bg-destructive/10 px-1.5 text-[11px] font-medium text-destructive">Needs a model</span> : null}
               </div>
               <Select value={tm?.providerId ?? ""} onChange={(e) => setTask(t, e.target.value ? { providerId: e.target.value } : null)} className="h-8 text-[13px]" aria-label={`${t} provider`}>
-                <option value="">{t === "summarize" || t === "extract" ? "Same as classify" : "Not set"}</option>
+                <option value="">{!tm && resolved ? (resolved.source === "classify" ? "Same as classify" : `Auto · ${ai.providers.find((p) => p.id === resolved.providerId)?.label ?? resolved.providerId}`) : "Auto"}</option>
                 {ai.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </Select>
               <Input
@@ -177,15 +197,21 @@ export function AiSection() {
                 key={`${t}-${tm?.providerId}`}
                 disabled={!tm}
                 list={tm ? `models-${tm.providerId}` : undefined}
-                placeholder={tm && models[tm.providerId]?.length ? "Choose or type a model id" : "model id, e.g. gemini-flash-latest"}
+                placeholder={!tm ? (resolved?.model ?? "Add a Gemini or Groq key") : models[tm.providerId]?.length ? "Choose or type a model id" : "model id, e.g. gemini-flash-latest"}
                 onBlur={(e) => tm && e.target.value.trim() !== tm.model && setTask(t, { model: e.target.value.trim() })}
                 className="h-8 text-[13px]"
                 aria-label={`${t} model`}
               />
               <p className="text-[11.5px] text-muted-foreground sm:col-span-3 sm:col-start-2">
                 {TASK_HINT[t]}
+                {resolved?.fallback ? ` · falls back to ${resolved.fallback.model}` : ""}
                 {tm?.model && models[tm.providerId]?.length && !models[tm.providerId]!.includes(tm.model) ? (
                   <span className="text-destructive"> · “{tm.model}” isn’t available on this key; choose another.</span>
+                ) : null}
+                {result === "running" ? <span> · testing…</span> : result ? (
+                  <span className={result.ok ? "text-success" : "text-destructive"}>
+                    {" "}{result.ok ? <Check className="inline size-3" /> : <X className="inline size-3" />} {result.msg}
+                  </span>
                 ) : null}
               </p>
             </div>

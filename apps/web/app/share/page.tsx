@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createStore, del, get } from "idb-keyval";
 import { Check, ImageIcon, Loader2 } from "lucide-react";
-import { detectPlatform, extractFirstUrl, isHttpUrl, PLATFORM_LABELS } from "@personalhub/shared";
+import { detectPlatform, extractFirstUrl, isHttpUrl, PLATFORM_LABELS, resolveTaskModel } from "@personalhub/shared";
 import { useHub } from "@/components/providers/HubProvider";
 import { useAreas, useItems } from "@/lib/data/hooks";
 import { createItem, saveBlob, updateItem } from "@/lib/data/repos";
@@ -119,7 +119,7 @@ function ShareScreen() {
         const thumb = await makeThumbnail(c.blob);
         if (thumb) imageMeta.blobId = await saveBlob(id, thumb);
       }
-      if (settings.ai.enabled && settings.ai.taskModels.vision && navigator.onLine && c.base64.length < 2_000_000) {
+      if (settings.ai.enabled && resolveTaskModel(settings.ai, "vision") && navigator.onLine && c.base64.length < 2_000_000) {
         setVisionNote("Reading screenshot…");
         const v = await api<{ ocrText: string; description: string; suggestedTitle: string }>("/api/ai/vision", { body: { image: c.base64, mime: "image/webp" } });
         imageMeta.ocrText = v.ocrText;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Merge, Pencil, Plus, Trash2 } from "lucide-react";
 import { AREA_COLORS, slugify, type Area } from "@personalhub/shared";
+import { TimezonePicker } from "./TimezonePicker";
 import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { useTags } from "@/lib/data/hooks";
 import { addTagToItems, deleteTag, renameTag, updateSettings } from "@/lib/data/repos";
@@ -41,7 +42,6 @@ const save = (patch: Record<string, unknown>) => updateSettings(patch).catch(toa
 export function GeneralSection() {
   const { profile, user } = useHub();
   const settings = useSettings();
-  const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Asia/Karachi", "UTC"];
   const updateProfile = (patch: Record<string, unknown>) =>
     updateDoc(doc(firestore(), "users", user!.uid), { ...patch, updatedAt: serverTimestamp() }).catch(toastError);
   return (
@@ -50,10 +50,8 @@ export function GeneralSection() {
       <SettingRow control title="Name">
         <Input defaultValue={profile?.displayName} onBlur={(e) => e.target.value.trim() && void updateProfile({ displayName: e.target.value.trim().slice(0, 80) })} className="w-56" />
       </SettingRow>
-      <SettingRow control title="Timezone">
-        <Select value={profile?.timezone ?? "Asia/Karachi"} onChange={(e) => void updateProfile({ timezone: e.target.value })} className="w-56">
-          {zones.map((z) => <option key={z}>{z}</option>)}
-        </Select>
+      <SettingRow title="Timezone" description="Used for due dates, reminders and the daily briefing.">
+        <TimezonePicker value={profile?.timezone} onChange={(timezone) => void updateProfile({ timezone })} />
       </SettingRow>
       <SettingRow control title="Theme">
         <Select value={settings.theme} onChange={(e) => void save({ theme: e.target.value })} className="w-40">

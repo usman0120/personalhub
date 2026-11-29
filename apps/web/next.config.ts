@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
+  // Browsers request /favicon.ico regardless of <link rel="icon">; serve the app icon instead of a 404.
+  async rewrites() {
+    return [{ source: "/favicon.ico", destination: "/icons/192.png" }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

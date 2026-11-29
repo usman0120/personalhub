@@ -1,6 +1,6 @@
 import "server-only";
 import { FieldValue } from "firebase-admin/firestore";
-import type { AI_TASKS, Settings } from "@personalhub/shared";
+import { resolveTaskModel, type AI_TASKS, type Settings } from "@personalhub/shared";
 import { adminDb } from "@/lib/firebase/admin";
 import { fail, rateLimit, userRef } from "@/lib/api/server";
 import { decryptSecret, encryptSecret, needsRotation, type EncryptedSecret } from "@/lib/crypto/keys";
@@ -26,15 +26,12 @@ export async function providerById(uid: string, settings: Settings, providerId: 
 /** Resolves the provider + model configured for a task, with optional fallback. */
 export async function resolveTask(uid: string, settings: Settings, task: AiTask) {
   if (!settings.ai.enabled) throw fail("AI_NOT_CONFIGURED", "AI is turned off in Settings");
-  const tm = settings.ai.taskModels[task] ?? settings.ai.taskModels.classify;
   if (process.env.AI_MOCK === "1") return { provider: mockProvider(), model: "mock", fallback: null };
-  if (!tm) throw fail("AI_NOT_CONFIGURED", `No model selected for "${task}" in Settings › AI`);
+  const tm = resolveTaskModel(settings.ai, task);
+  if (!tm) throw fail("AI_NOT_CONFIGURED", `No model can serve "${task}". Add a Gemini or Groq key, or pick a model in Settings › AI`);
   const provider = await providerById(uid, settings, tm.providerId);
-  const fallback =
-    tm.fallbackProviderId && tm.fallbackModel
-      ? { provider: await providerById(uid, settings, tm.fallbackProviderId).catch(() => null), model: tm.fallbackModel }
-      : null;
-  return { provider, model: tm.model, fallback: fallback?.provider ? (fallback as { provider: AIProvider; model: string }) : null };
+  const fbProvider = tm.fallback ? await providerById(uid, settings, tm.fallback.providerId).catch(() => null) : null;
+  return { provider, model: tm.model, fallback: fbProvider && tm.fallback ? { provider: fbProvider, model: tm.fallback.model } : null };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

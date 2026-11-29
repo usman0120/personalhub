@@ -78,7 +78,9 @@ carries `actions[]` (status `proposed`). Persist both messages.
 (after Zod validation of payload + edits) → marks it `applied` → returns created/updated ids.
 
 ### `POST /api/ai/test` — `idToken`
-`in: { providerId }` → sends a 1-token ping → `{ ok, latencyMs, model }`.
+`in: { providerId, model? } | { task }` → sends a 1-token ping to that provider, or to the model the
+task resolves to (explicit → classify → smart default) → `{ ok, latencyMs, model, providerId }`.
+Settings › AI "Test all tasks" calls it once per task.
 
 ### `GET /api/ai/models?providerId=` — `idToken`
 Lists model ids the stored key can use for text generation → `{ models: string[] }`. Feeds the

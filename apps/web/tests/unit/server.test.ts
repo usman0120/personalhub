@@ -157,4 +157,18 @@ describe("AI provider transient errors", () => {
     await expect(gemini("g", "k").ping("m")).rejects.toThrow(/busy/);
     vi.unstubAllGlobals();
   }, 15000);
+  it("retries a 429 with a short retry-after, not a long one", async () => {
+    const { gemini } = await import("@/lib/ai/providers");
+    const { vi } = await import("vitest");
+    const limited = (s: string) => new Response("{}", { status: 429, headers: { "retry-after": s } });
+    const f = vi.fn().mockResolvedValueOnce(limited("1")).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await expect(gemini("g", "k").ping("m")).resolves.toHaveProperty("latencyMs");
+    expect(f).toHaveBeenCalledTimes(2);
+    const g = vi.fn().mockImplementation(async () => limited("30"));
+    vi.stubGlobal("fetch", g);
+    await expect(gemini("g", "k").ping("m")).rejects.toThrow(/rate limiting/);
+    expect(g).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  }, 15000);
 });

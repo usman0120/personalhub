@@ -269,3 +269,29 @@ describe("buildItem", () => {
     expect(buildItem({ kind: "note", source: "web" }).title).toBe("Untitled");
   });
 });
+
+import { resolveTaskModel } from "./aiResolve";
+describe("resolveTaskModel (§6.1 smart defaults)", () => {
+  const gem = { id: "gemini", type: "gemini" as const, label: "G", hasKey: true };
+  const groq = { id: "groq", type: "groq" as const, label: "Q", hasKey: true };
+  const none = { summarize: null, classify: null, extract: null, vision: null, chat: null };
+  it("returns null with no providers", () => {
+    expect(resolveTaskModel({ providers: [], taskModels: none }, "chat")).toBeNull();
+  });
+  it("auto-picks per task with fallback on the other provider", () => {
+    const ai = { providers: [gem, groq], taskModels: none };
+    expect(resolveTaskModel(ai, "chat")).toMatchObject({ providerId: "groq", source: "auto", fallback: { providerId: "gemini" } });
+    expect(resolveTaskModel(ai, "vision")).toMatchObject({ providerId: "gemini", fallback: null });
+    expect(resolveTaskModel(ai, "classify")).toMatchObject({ providerId: "gemini", model: "gemini-flash-lite-latest" });
+  });
+  it("prefers explicit, then classify for text tasks; vision never inherits a groq classify", () => {
+    const ai = { providers: [gem, groq], taskModels: { ...none, classify: { providerId: "groq", model: "x" } } };
+    expect(resolveTaskModel(ai, "extract")).toMatchObject({ providerId: "groq", model: "x", source: "classify" });
+    expect(resolveTaskModel(ai, "vision")).toMatchObject({ providerId: "gemini", source: "auto" });
+    expect(resolveTaskModel(ai, "classify")).toMatchObject({ source: "explicit", fallback: { providerId: "gemini" } });
+  });
+  it("ignores task models pointing at removed providers", () => {
+    const ai = { providers: [groq], taskModels: { ...none, chat: { providerId: "gone", model: "m" } } };
+    expect(resolveTaskModel(ai, "chat")).toMatchObject({ providerId: "groq", source: "auto" });
+  });
+});

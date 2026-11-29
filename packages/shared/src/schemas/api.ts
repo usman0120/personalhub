@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_PROVIDER_TYPES, LIMITS, TOKEN_SCOPES } from "../constants";
+import { AI_PROVIDER_TYPES, AI_TASKS, LIMITS, TOKEN_SCOPES } from "../constants";
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED", "FORBIDDEN", "INVALID_INPUT", "NOT_FOUND", "RATE_LIMITED",
@@ -70,7 +70,9 @@ export const ApplyActionInput = z.object({
   edits: z.record(z.string(), z.unknown()).optional(),
   dismiss: z.boolean().optional(),
 });
-export const AiTestInput = z.object({ providerId: z.string().min(1).max(64), model: z.string().max(120).optional() });
+export const AiTestInput = z
+  .object({ providerId: z.string().min(1).max(64).optional(), model: z.string().max(120).optional(), task: z.enum(AI_TASKS).optional() })
+  .refine((v) => v.providerId || v.task, "providerId or task is required");
 export const AiKeyInput = z.object({
   providerId: z.string().regex(/^[a-z0-9-]{1,40}$/),
   type: z.enum(AI_PROVIDER_TYPES),

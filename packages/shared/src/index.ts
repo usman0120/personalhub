@@ -9,3 +9,4 @@ export * from "./secrets";
 export * from "./text";
 export * from "./importParse";
 export * from "./defaults";
+export * from "./aiResolve";

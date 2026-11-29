@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { toast } from "sonner";
 import { ArrowUp, Bot, Check, Edit3, ImagePlus, MessageSquarePlus, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
-import { extractFirstUrl, getDomain, type Message, type ProposedAction } from "@personalhub/shared";
+import { extractFirstUrl, getDomain, resolveTaskModel, type Message, type ProposedAction } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { useAreaMap, useLive } from "@/lib/data/hooks";
 import { deleteConversation, renameConversation, stores, uid } from "@/lib/data/repos";
@@ -110,7 +110,8 @@ function AssistantScreen() {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const configured = settings.ai.enabled && Boolean(settings.ai.taskModels.chat ?? settings.ai.taskModels.classify);
+  const configured = settings.ai.enabled && Boolean(resolveTaskModel(settings.ai, "chat"));
+  const visionReady = Boolean(resolveTaskModel(settings.ai, "vision"));
   const sorted = useMemo(() => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt), [conversations]);
 
   useEffect(() => {
@@ -270,7 +271,7 @@ function AssistantScreen() {
             ) : null}
             <div className="flex items-end gap-2 rounded-xl border bg-card p-1.5 focus-within:border-ring/60">
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void attach(e.target.files?.[0])} />
-              <Button size="icon-sm" variant="ghost" aria-label="Attach screenshot" disabled={!settings.ai.taskModels.vision} title={settings.ai.taskModels.vision ? "Attach screenshot" : "Set a vision model in Settings › AI"} onClick={() => fileRef.current?.click()}><ImagePlus /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Attach screenshot" disabled={!visionReady} title={visionReady ? "Attach screenshot" : "Set a vision model in Settings › AI"} onClick={() => fileRef.current?.click()}><ImagePlus /></Button>
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

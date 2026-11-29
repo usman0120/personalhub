@@ -46,8 +46,12 @@ async function http(url: string, init: RequestInit & { timeoutMs?: number }): Pr
   const timer = setTimeout(() => controller.abort(), budget);
   try {
     let res = await fetch(url, { ...init, signal: controller.signal, redirect: "error" });
-    for (const wait of [800, 2000]) {
-      if (!TRANSIENT.has(res.status) || Date.now() + wait > deadline - 2000) break;
+    for (const backoff of [800, 2000]) {
+      // 429 is retried only when the provider asks for a short wait (per-minute bursts).
+      const ra = Number(res.headers.get("retry-after"));
+      const retryable = TRANSIENT.has(res.status) || (res.status === 429 && ra > 0 && ra <= 4);
+      const wait = res.status === 429 ? ra * 1000 : backoff;
+      if (!retryable || Date.now() + wait > deadline - 2000) break;
       await res.body?.cancel().catch(() => {});
       await sleep(wait);
       res = await fetch(url, { ...init, signal: controller.signal, redirect: "error" });

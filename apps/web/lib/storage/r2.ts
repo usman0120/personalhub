@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, createHmac } from "node:crypto";
 
 /** Env value with surrounding quotes/whitespace removed (values pasted into Vercel often carry them). */
-const env = (name: string) => process.env[name]?.trim().replace(/^(['"])([\s\S]*)$/, "$2").trim() || undefined;
+const env = (name: string) => process.env[name]?.trim().replace(/^(['"])([\s\S]*)\1$/, "$2").trim() || undefined;
 const R2_VARS = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const;
 
 /** Storage adapter. `none` stores no binaries; `r2` presigns S3-compatible URLs (SigV4, no SDK). */

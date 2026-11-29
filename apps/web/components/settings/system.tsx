@@ -170,14 +170,15 @@ export function StorageSection() {
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; steps: Record<string, string> } | null>(null);
+  const [server, setServer] = useState<{ driver: string; configured: boolean } | null>(null);
   const load = useCallback(() => {
-    api<StorageUsage>("/api/files/usage")
-      .then(setUsage)
-      .catch(() => setUsage({ driver: "none", configured: false, files: 0, bytes: 0, savedBytes: 0, limitBytes: 10 * 1024 ** 3 }));
+    // Driver status and usage are separate calls, so a usage failure never hides the R2 option.
+    api<{ driver: string; configured: boolean }>("/api/storage/status").then(setServer, () => setServer({ driver: "none", configured: false }));
+    api<StorageUsage>("/api/files/usage").then(setUsage, () => setUsage(null));
   }, []);
   useEffect(load, [load]);
   const thumbs = stores.items.all().filter((i) => !i.isDeleted && i.image?.blobId).length;
-  const ready = usage?.driver === "r2" && usage.configured;
+  const ready = server?.driver === "r2" && server.configured;
   const ratio = usage ? usage.bytes / usage.limitBytes : 0;
 
   const runTest = async () => {
@@ -197,7 +198,7 @@ export function StorageSection() {
       <SectionTitle title="Storage" description="Files go to one private Cloudflare R2 bucket, compressed on your device first. Without R2, no files are stored." />
       <SettingRow
         title="Mode"
-        description={usage ? `Server: ${usage.driver === "r2" ? (usage.configured ? "Cloudflare R2 ready" : "R2 selected but credentials are missing") : "no file storage"}` : "Checking server…"}
+        description={server ? `Server: ${server.driver === "r2" ? (server.configured ? "Cloudflare R2 ready" : "R2 selected but credentials are missing") : "no file storage"}` : "Checking server…"}
       >
         <Select value={settings.storageMode} onChange={(e) => void updateSettings({ storageMode: e.target.value }).catch(toastError)} className="w-44" aria-label="Storage mode">
           <option value="none">No files</option>
@@ -215,7 +216,7 @@ export function StorageSection() {
           ) : null}
         </div>
       </SettingRow>
-      {usage && usage.driver === "r2" ? (
+      {usage && ready ? (
         <div className="border-b py-3.5">
           <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
             <span className="font-medium">Storage used</span>

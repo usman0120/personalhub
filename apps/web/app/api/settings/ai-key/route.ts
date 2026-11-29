@@ -1,3 +1,4 @@
+import { requireRecentMfa } from "@/lib/server/security";
 import { FieldValue } from "firebase-admin/firestore";
 import { AiKeyInput } from "@personalhub/shared";
 import { fail, ok, readJson, route, userRef } from "@/lib/api/server";
@@ -9,6 +10,7 @@ import { SsrfError, vetUrl } from "@/lib/unfurl/safeFetch";
 export const runtime = "nodejs";
 
 export const PUT = route(["idToken"], async (req, auth) => {
+  await requireRecentMfa(auth);
   const input = await readJson(req, AiKeyInput);
   if (input.type === "openai-compatible" && !input.baseUrl) throw fail("INVALID_INPUT", "Base URL is required");
   if (input.baseUrl) {

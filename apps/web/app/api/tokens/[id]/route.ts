@@ -1,6 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { fail, ok, route } from "@/lib/api/server";
+import { audit } from "@/lib/server/security";
 
 export const runtime = "nodejs";
 
@@ -12,5 +13,6 @@ export const DELETE = route(["idToken"], async (req, auth, params) => {
   const doc = snap.docs.find((d) => d.id.startsWith(id));
   if (!doc) throw fail("NOT_FOUND", "Token not found");
   await doc.ref.update({ revokedAt: FieldValue.serverTimestamp() });
+  await audit(auth.uid, "token.revoked", { id, name: doc.data().name });
   return ok(req, { revoked: true });
 });

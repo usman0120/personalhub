@@ -19,16 +19,29 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => env?.cleanup());
-beforeEach(async () => env.clearFirestore());
+const session = (over: Record<string, unknown> = {}) => ({
+  uid: "u1", revoked: false, expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000), ...over,
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore() as unknown as Firestore;
+    await setDoc(doc(db, "sessions/s1"), session());
+    await setDoc(doc(db, "sessions/revoked"), session({ revoked: true }));
+    await setDoc(doc(db, "sessions/expired"), session({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) }));
+    await setDoc(doc(db, "sessions/other"), session({ uid: "u2" }));
+  });
+});
 
-const owner = (): Firestore =>
-  env.authenticatedContext("u1", { email: OWNER, email_verified: true }).firestore() as unknown as Firestore;
+const ctx = (claims: Record<string, unknown>, uid = "u1"): Firestore =>
+  env.authenticatedContext(uid, { email: OWNER, email_verified: true, ...claims }).firestore() as unknown as Firestore;
+const owner = (): Firestore => ctx({ sid: "s1", mfa: true });
 const unverified = (): Firestore =>
-  env.authenticatedContext("u1", { email: OWNER, email_verified: false }).firestore() as unknown as Firestore;
+  env.authenticatedContext("u1", { email: OWNER, email_verified: false, sid: "s1" }).firestore() as unknown as Firestore;
 const stranger = (): Firestore =>
   env.authenticatedContext("u2", { email: "evil@example.com", email_verified: true }).firestore() as unknown as Firestore;
 const strangerAsU1 = (): Firestore =>
-  env.authenticatedContext("u1", { email: "evil@example.com", email_verified: true }).firestore() as unknown as Firestore;
+  env.authenticatedContext("u1", { email: "evil@example.com", email_verified: true, sid: "s1" }).firestore() as unknown as Firestore;
 const anon = (): Firestore => env.unauthenticatedContext().firestore() as unknown as Firestore;
 
 const stamps = () => ({ createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -174,5 +187,43 @@ describe("server-only collections", () => {
   it.each(["private/u1/aiKeys/gemini", "captureTokens/abc", "rateLimits/u1_1"])("%s denied", async (p) => {
     await assertFails(getDoc(doc(owner(), p)));
     await assertFails(setDoc(doc(owner(), p), { a: 1 }));
+  });
+});
+
+describe("hub sessions (v1.1 §2)", () => {
+  const seedItem = () =>
+    env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore() as unknown as Firestore, "users/u1/items/i1"), { title: "x" });
+    });
+  it("first-factor token (no sid claim) is denied", async () => {
+    await seedItem();
+    await assertFails(getDoc(doc(ctx({}), "users/u1/items/i1")));
+  });
+  it("revoked, expired, unknown or someone else's sid is denied", async () => {
+    await seedItem();
+    for (const sid of ["revoked", "expired", "missing", "other"]) {
+      await assertFails(getDoc(doc(ctx({ sid, mfa: true }), "users/u1/items/i1")));
+    }
+  });
+  it("live session is allowed", async () => {
+    await seedItem();
+    await assertSucceeds(getDoc(doc(ctx({ sid: "s1", mfa: true }), "users/u1/items/i1")));
+  });
+  it("a device can read only its own session record and never write it", async () => {
+    await assertSucceeds(getDoc(doc(owner(), "sessions/s1")));
+    await assertFails(getDoc(doc(owner(), "sessions/revoked")));
+    await assertFails(setDoc(doc(owner(), "sessions/s1"), session({ revoked: false })));
+    await assertFails(getDoc(doc(ctx({ sid: "other" }), "sessions/other")));
+  });
+  it("audit log is read-only for the owner", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore() as unknown as Firestore, "users/u1/audit/a1"), { type: "x" });
+    });
+    await assertSucceeds(getDoc(doc(owner(), "users/u1/audit/a1")));
+    await assertFails(setDoc(doc(owner(), "users/u1/audit/a2"), { type: "forged" }));
+    await assertFails(getDoc(doc(ctx({}), "users/u1/audit/a1")));
+  });
+  it("2FA secrets stay server-only", async () => {
+    await assertFails(getDoc(doc(owner(), "private/u1/mfa/totp")));
   });
 });

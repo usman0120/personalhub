@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/states";
 import { AreasSection, GeneralSection, TagsSection } from "@/components/settings/basic";
 import { RulesSection } from "@/components/settings/rules";
 import { AiSection } from "@/components/settings/ai";
+import { SecuritySection } from "@/components/settings/security";
 import { CaptureSection, DataSection, StorageSection } from "@/components/settings/system";
 
 const SECTIONS: Record<SettingsSection, { label: string; C: ComponentType }> = {
@@ -19,6 +20,7 @@ const SECTIONS: Record<SettingsSection, { label: string; C: ComponentType }> = {
   ai: { label: "AI", C: AiSection },
   capture: { label: "Capture", C: CaptureSection },
   storage: { label: "Storage", C: StorageSection },
+  security: { label: "Security", C: SecuritySection },
   data: { label: "Data", C: DataSection },
 };
 

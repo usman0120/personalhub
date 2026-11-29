@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  createUserWithEmailAndPassword, GoogleAuthProvider, sendEmailVerification, sendPasswordResetEmail,
-  signInWithEmailAndPassword, signInWithPopup,
-} from "firebase/auth";
-import { Lock } from "lucide-react";
+import { GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import { Lock, ShieldCheck } from "lucide-react";
 import { firebaseAuth } from "@/lib/firebase/client";
 import { useHub } from "@/components/providers/HubProvider";
 import { Button, Input, Label, Separator } from "@/components/ui/primitives";
@@ -16,18 +13,17 @@ const FRIENDLY: Record<string, string> = {
   "auth/user-not-found": "No account with that email.",
   "auth/wrong-password": "Email or password is incorrect.",
   "auth/too-many-requests": "Too many attempts. Try again later.",
-  "auth/email-already-in-use": "That email already has an account. Sign in instead.",
-  "auth/weak-password": "Use at least 8 characters.",
   "auth/popup-closed-by-user": "Sign-in was cancelled.",
   "auth/network-request-failed": "Network error. Check your connection.",
 };
 
 export default function SignInPage() {
-  const { status, rejectedMessage } = useHub();
+  const { status, rejectedMessage, completeMfa, signOutNow } = useHub();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [code, setCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: "error" | "info"; text: string } | null>(null);
 
@@ -53,19 +49,54 @@ export default function SignInPage() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    void run("email", async () => {
-      const auth = firebaseAuth();
-      if (mode === "signup") {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await sendEmailVerification(cred.user);
-        setMsg({ type: "info", text: "Check your inbox to verify your email, then sign in." });
-        await auth.signOut();
-        setMode("signin");
-        return;
-      }
-      await signInWithEmailAndPassword(auth, email, password);
+    void run("email", () => signInWithEmailAndPassword(firebaseAuth(), email, password));
+  };
+  const submitCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run("mfa", async () => {
+      await completeMfa(useRecovery ? { recoveryCode: code } : { code });
+      setCode("");
     });
   };
+
+  if (status === "mfa") {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-surface px-4">
+        <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
+          <ShieldCheck className="mb-3 size-6 text-primary" />
+          <h1 className="text-base font-semibold">Two-factor authentication</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {useRecovery ? "Enter one of your recovery codes. It works once, signs out every other device and turns 2FA off until you set it up again." : "Enter the 6-digit code from your authenticator app."}
+          </p>
+          <form onSubmit={submitCode} className="mt-4 space-y-3">
+            <Label htmlFor="code">
+              {useRecovery ? "Recovery code" : "Code"}
+              <Input
+                id="code"
+                autoFocus
+                required
+                autoComplete="one-time-code"
+                inputMode={useRecovery ? "text" : "numeric"}
+                pattern={useRecovery ? undefined : "[0-9 ]{6,7}"}
+                maxLength={useRecovery ? 24 : 7}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="font-mono tracking-widest"
+              />
+            </Label>
+            {msg ? <p role="alert" className="text-[13px] text-destructive">{msg.text}</p> : null}
+            <Button type="submit" variant="primary" className="w-full" loading={busy === "mfa"}>Verify</Button>
+          </form>
+          <div className="mt-4 flex justify-between text-xs text-muted-foreground">
+            <button className="hover:text-foreground" onClick={() => { setUseRecovery(!useRecovery); setCode(""); setMsg(null); }}>
+              {useRecovery ? "Use authenticator code" : "Use a recovery code"}
+            </button>
+            <button className="hover:text-foreground" onClick={() => void signOutNow()}>Cancel</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface px-4">
@@ -104,7 +135,7 @@ export default function SignInPage() {
             </Label>
             <Label htmlFor="password">
               Password
-              <Input id="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input id="password" type="password" autoComplete="current-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
             </Label>
             {msg ? (
               <p role={msg.type === "error" ? "alert" : "status"} className={msg.type === "error" ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>
@@ -112,21 +143,16 @@ export default function SignInPage() {
               </p>
             ) : null}
             <Button type="submit" variant="primary" className="w-full" loading={busy === "email"}>
-              {mode === "signin" ? "Sign in" : "Create account"}
+              Sign in
             </Button>
           </form>
-          <div className="mt-4 flex justify-between text-xs text-muted-foreground">
-            <button className="hover:text-foreground" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-              {mode === "signin" ? "First time? Create account" : "Have an account? Sign in"}
+          <div className="mt-4 flex justify-end text-xs text-muted-foreground">
+            <button
+              className="hover:text-foreground"
+              onClick={() => email ? void run("reset", async () => { await sendPasswordResetEmail(firebaseAuth(), email); setMsg({ type: "info", text: "Password reset email sent." }); }) : setMsg({ type: "error", text: "Enter your email first." })}
+            >
+              Forgot password?
             </button>
-            {mode === "signin" ? (
-              <button
-                className="hover:text-foreground"
-                onClick={() => email ? void run("reset", async () => { await sendPasswordResetEmail(firebaseAuth(), email); setMsg({ type: "info", text: "Password reset email sent." }); }) : setMsg({ type: "error", text: "Enter your email first." })}
-              >
-                Forgot password?
-              </button>
-            ) : null}
           </div>
         </div>
         <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">

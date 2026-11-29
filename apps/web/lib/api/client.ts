@@ -4,7 +4,7 @@ import type { ApiResult, ErrorCode } from "@personalhub/shared";
 import { firebaseAuth } from "@/lib/firebase/client";
 
 export class ClientApiError extends Error {
-  constructor(public code: ErrorCode | "NETWORK", message: string, public retryAfter?: number) {
+  constructor(public code: ErrorCode | "NETWORK", message: string, public retryAfter?: number, public stepUp = false) {
     super(message);
   }
 }
@@ -15,8 +15,33 @@ export async function authHeader(): Promise<Record<string, string>> {
   return { authorization: `Bearer ${await user.getIdToken()}` };
 }
 
-/** Calls a route handler with the Firebase ID token and unwraps the `{ ok, data }` envelope. */
+type StepUpHandler = () => Promise<string | null>;
+let stepUpHandler: StepUpHandler | null = null;
+/** Registered by the app shell: asks for an authenticator code (null = cancelled). */
+export const setStepUpHandler = (h: StepUpHandler | null) => {
+  stepUpHandler = h;
+};
+
+/**
+ * Calls a route handler with the Firebase ID token and unwraps the `{ ok, data }` envelope.
+ * A sensitive route answering MFA_REQUIRED (stepUp) prompts for a 2FA code once, then retries.
+ */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+  try {
+    return await rawApi<T>(path, init);
+  } catch (e) {
+    if (!(e instanceof ClientApiError && e.stepUp && stepUpHandler)) throw e;
+    const code = await stepUpHandler();
+    if (!code) throw new ClientApiError("MFA_REQUIRED", "Cancelled: a 2FA code is required for this action");
+    await rawApi("/api/auth/mfa/stepup", { body: { code } });
+    return rawApi<T>(path, init);
+  }
+}
+
+/** Confirms a fresh 2FA code (prompting if needed) before a client-side sensitive action. */
+export const ensureRecent2fa = (purpose?: "export") => api<{ fresh: boolean }>("/api/auth/mfa/stepup", { body: purpose ? { purpose } : {} });
+
+async function rawApi<T>(path: string, init: { method?: string; body?: unknown; form?: FormData }): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -34,8 +59,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ClientApiError("INTERNAL", `Unexpected response (${res.status})`);
   }
   if (!json.ok) {
-    const retry = (json.error.details as { retryAfter?: number } | undefined)?.retryAfter;
-    throw new ClientApiError(json.error.code, json.error.message, retry);
+    const details = json.error.details as { retryAfter?: number; stepUp?: boolean } | undefined;
+    throw new ClientApiError(json.error.code, json.error.message, details?.retryAfter, Boolean(details?.stepUp));
   }
   return json.data;
 }

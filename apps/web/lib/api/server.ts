@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
 import type { ErrorCode } from "@personalhub/shared";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { requireSession, type SessionDoc } from "@/lib/server/security";
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +20,7 @@ export class ApiError extends Error {
 
 const STATUS: Record<ErrorCode, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_INPUT: 400, NOT_FOUND: 404, RATE_LIMITED: 429,
-  UPSTREAM_ERROR: 502, AI_NOT_CONFIGURED: 409, INTERNAL: 500,
+  UPSTREAM_ERROR: 502, AI_NOT_CONFIGURED: 409, MFA_REQUIRED: 401, INTERNAL: 500,
 };
 export const fail = (code: ErrorCode, message: string, details?: unknown) =>
   new ApiError(code, message, STATUS[code], details);
@@ -30,6 +31,17 @@ export interface AuthContext {
   mode: AuthMode;
   scopes: string[];
   email?: string;
+  /** Hub session id (custom-token claim) and its record; absent for capture tokens and first-factor calls. */
+  sid?: string;
+  session?: SessionDoc;
+  /** Firebase sign-in provider of the ID token ("google.com", "password", "custom"). */
+  provider?: string;
+}
+
+export interface AuthOptions {
+  scope?: string;
+  /** Accept a first-factor-only ID token (no hub session yet): sign-in, 2FA verify, /api/me. */
+  firstFactor?: boolean;
 }
 
 export const ownerEmails = () =>
@@ -43,7 +55,8 @@ export function generateCaptureToken(): string {
 }
 
 /** Verifies `Authorization: Bearer <Firebase ID token | ph_ capture token>`. */
-export async function authenticate(req: Request, modes: AuthMode[], scope?: string): Promise<AuthContext> {
+export async function authenticate(req: Request, modes: AuthMode[], opts: AuthOptions = {}): Promise<AuthContext> {
+  const { scope } = opts;
   const header = req.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) throw fail("UNAUTHENTICATED", "Missing bearer token");
@@ -78,7 +91,11 @@ export async function authenticate(req: Request, modes: AuthMode[], scope?: stri
   if (!decoded.email_verified || !email || !ownerEmails().includes(email)) {
     throw fail("FORBIDDEN", "This PersonalHub belongs to someone else");
   }
-  return { uid: decoded.uid, mode: "idToken", scopes: ["*"], email };
+  const sid = typeof decoded.sid === "string" ? decoded.sid : undefined;
+  const base: AuthContext = { uid: decoded.uid, mode: "idToken", scopes: ["*"], email, sid, provider: decoded.firebase?.sign_in_provider };
+  if (opts.firstFactor) return base;
+  // Every data route needs a live hub session bound to this device (§2.1).
+  return { ...base, session: await requireSession(decoded.uid, sid) };
 }
 
 /** Fixed-window per-uid rate limit stored in `rateLimits/{uid}_{bucket}_{window}`. */
@@ -152,11 +169,16 @@ export async function readJson<S extends z.ZodType>(req: Request, schema: S, max
 type Handler = (req: NextRequest, ctx: AuthContext, params: Record<string, string>) => Promise<Response>;
 
 /** Wraps a route: auth → general rate limit (60/min) → handler; all errors become the error envelope. */
-export function route(modes: AuthMode[], handler: Handler, opts: { scope?: string; limit?: number } = {}) {
+/**
+ * `limit` caps the shared "all" bucket for this route (default 60/min). `bucket` adds a separate
+ * per-route budget (e.g. sign-in/2FA routes) without tightening the shared one.
+ */
+export function route(modes: AuthMode[], handler: Handler, opts: AuthOptions & { limit?: number; bucket?: { name: string; limit: number } } = {}) {
   return async (req: NextRequest, segment: { params: Promise<Record<string, string>> }) => {
     try {
-      const auth = await authenticate(req, modes, opts.scope);
+      const auth = await authenticate(req, modes, opts);
       await rateLimit(auth.uid, "all", opts.limit ?? 60);
+      if (opts.bucket) await rateLimit(auth.uid, opts.bucket.name, opts.bucket.limit);
       return await handler(req, auth, (await segment?.params) ?? {});
     } catch (err) {
       return errorResponse(req, err);

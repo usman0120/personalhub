@@ -216,7 +216,21 @@ captureTokens/{sha256(pepper + token)}:
     last4: string, createdAt, lastUsedAt: Timestamp|null, revokedAt: Timestamp|null }
 rateLimits/{uid}_{window}:
   { count: number, windowStart: Timestamp }
+private/{uid}/mfa/totp:                       // v1.1 §2 (ADR-011)
+  { enabled: boolean, secret?: EncryptedSecret, pendingSecret?: EncryptedSecret|null,
+    recoveryHashes: string[], lastTimeStep: number, failedCount: number,
+    lockedUntil: Timestamp|null, reenrolRequired: boolean, enabledAt: Timestamp|null }
+sessions/{sid}:                               // top-level; a device may `get` only its own sid
+  { uid, createdAt, lastSeenAt, expiresAt, revoked: boolean, revokedAt?, mfa: boolean,
+    lastMfaAt: Timestamp|null, deviceName, browser, os, city: string|null,
+    country: string|null, ipHash, method: "google"|"password"|"recovery"|"custom" }
 ```
+
+`users/{uid}/audit/{id}` — server-written, owner read-only:
+`{ type: "session.created"|"session.revoked"|"mfa.*"|"token.created"|"token.revoked"|"data.exported"|"alert", meta: map, createdAt }`.
+
+Rules: `isOwner(uid)` additionally requires `request.auth.token.sid` to name a session of that uid
+that is unrevoked and unexpired (one `get()` per request).
 
 ## 3. Indexes (`firebase/firestore.indexes.json`)
 

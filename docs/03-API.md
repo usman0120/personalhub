@@ -128,3 +128,26 @@ front-matter) and `items.csv`. Never includes AI keys or tokens.
 ## Health
 
 ### `GET /api/health` — public → `{ ok: true, version, time }` (no data).
+
+## v1.1 security routes (§2, ADR-011)
+
+All return the standard envelope. **`firstFactor`** routes accept a Firebase ID token without a hub
+session; every other ID-token route needs a live session (`sid` claim), or it gets `MFA_REQUIRED`
+(no session) or `UNAUTHENTICATED` (revoked/expired). Sensitive routes answer `MFA_REQUIRED` with
+`details.stepUp = true` when the last 2FA code on this session is older than 15 minutes.
+
+| Route | Auth | In → Out |
+|---|---|---|
+| `POST /api/auth/session` | firstFactor | `{}` → `{ customToken }` (no 2FA yet) · `{ mfaRequired: true }` · `{ active: true }` |
+| `POST /api/auth/mfa/verify` | firstFactor | `{ code } \| { recoveryCode }` → `{ customToken, reenrol }`; a recovery code revokes all sessions and turns 2FA off |
+| `POST /api/auth/mfa/setup` | session | `{}` → `{ secret, uri, qr }` (pending secret stored encrypted) |
+| `POST /api/auth/mfa/enable` | session | `{ code }` → `{ recoveryCodes: string[10] }`; other sessions revoked |
+| `POST /api/auth/mfa/disable` | session | `{ code } \| { recoveryCode }` → `{ enabled: false }` |
+| `POST /api/auth/mfa/stepup` | session | `{ code?, purpose?: "export" }` → `{ fresh: true }` or `MFA_REQUIRED` (stepUp) |
+| `GET /api/auth/sessions` | session | → `SessionInfo[]` (this device first) |
+| `POST /api/auth/sessions` | session | `{ sid } \| { scope: "others"\|"all" }` → `{ revoked }`; `all` also revokes refresh tokens |
+| `GET /api/me` | firstFactor | → `{ uid, email, session \| null, mfa: { enabled, recoveryRemaining, reenrolRequired }, storage }` |
+
+Step-up guarded: `POST /api/tokens`, `PUT /api/settings/ai-key`, `POST /api/data/delete-all`
+(without 2FA: sign-in < 5 min), export (client calls `stepup` with `purpose: "export"`).
+Auth routes use their own rate-limit buckets (`auth` 20/min, `mfa` 10/min).

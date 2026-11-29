@@ -3,7 +3,7 @@ import { AI_PROVIDER_TYPES, AI_TASKS, LIMITS, TOKEN_SCOPES } from "../constants"
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED", "FORBIDDEN", "INVALID_INPUT", "NOT_FOUND", "RATE_LIMITED",
-  "UPSTREAM_ERROR", "AI_NOT_CONFIGURED", "INTERNAL",
+  "UPSTREAM_ERROR", "AI_NOT_CONFIGURED", "MFA_REQUIRED", "INTERNAL",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type ApiOk<T> = { ok: true; data: T };
@@ -95,3 +95,27 @@ export const ImportEntrySchema = z.object({
   addDate: z.number().optional(),
 });
 export type ImportEntry = z.infer<typeof ImportEntrySchema>;
+
+// v1.1 security (section 2)
+export const MfaCodeInput = z
+  .object({ code: z.string().max(12).optional(), recoveryCode: z.string().max(24).optional() })
+  .refine((v) => v.code || v.recoveryCode, "code or recoveryCode is required");
+export const MfaStepUpInput = z.object({ code: z.string().max(12).optional(), purpose: z.enum(["export"]).optional() });
+export const RevokeSessionsInput = z.union([
+  z.object({ sid: z.string().min(8).max(64) }),
+  z.object({ scope: z.enum(["others", "all"]) }),
+]);
+export const SessionInfoSchema = z.object({
+  id: z.string(),
+  current: z.boolean(),
+  deviceName: z.string(),
+  browser: z.string(),
+  os: z.string(),
+  city: z.string().nullable(),
+  country: z.string().nullable(),
+  method: z.enum(["google", "password", "recovery", "custom"]),
+  mfa: z.boolean(),
+  createdAt: z.number(),
+  lastSeenAt: z.number(),
+});
+export type SessionInfo = z.infer<typeof SessionInfoSchema>;

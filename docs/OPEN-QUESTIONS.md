@@ -34,3 +34,11 @@ Add questions/assumptions here while building.
     clash with a running dev emulator.
 14. **Instagram/LinkedIn/TikTok/Facebook unfurls** are treated as `blocked` when the page only returns
     generic login-wall metadata.
+15. **2FA rollout (v1.1 §2, ADR-011):** before you enrol, a session is issued right after the first
+    factor, so deploying can't lock you out. Rules gate on the session (`sid`), not on `mfa == true`.
+    After enrolment only a TOTP or recovery code opens a session.
+16. **Recovery code** use turns 2FA off (`reenrolRequired`) and shows a red banner until you set it
+    up again. The release plan says "forces re-enrolment"; a blocking screen was judged too risky.
+17. **ua-parser-js v1 (MIT)** is used instead of v2, which is AGPL-3.0.
+18. **Exact-time reminders without an external trigger:** per the owner, no cron-job.org or other
+    third-party scheduler for now. Only Vercel's built-in daily cron (§4.3).

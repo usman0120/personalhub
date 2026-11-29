@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import { ItemDrawer, OfflineBanner } from "@/components/shell/Overlays";
 import { QuickCaptureDialog } from "@/components/capture/QuickCapture";
 import { SearchProvider } from "@/lib/search";
+import { SecurityBanner, StepUpHost } from "@/components/security/StepUp";
 import { ListSkeleton } from "@/components/ui/states";
 
 // Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
@@ -18,7 +19,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { status } = useHub();
   const router = useRouter();
   useEffect(() => {
-    if (status === "signedOut" || status === "rejected") router.replace("/signin");
+    if (status === "signedOut" || status === "rejected" || status === "mfa") router.replace("/signin");
   }, [status, router]);
 
   if (status !== "ready") {
@@ -41,6 +42,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBar />
             <OfflineBanner />
+            <SecurityBanner />
             <main id="main" className="flex min-h-0 flex-1 flex-col pb-16 md:pb-0">{children}</main>
           </div>
         </div>
@@ -48,6 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <QuickCaptureDialog />
         <CommandPalette />
         <ItemDrawer />
+        <StepUpHost />
       </SearchProvider>
     </UiProvider>
   );

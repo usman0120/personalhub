@@ -37,6 +37,19 @@
   string compare). Shown once.
 - Owner-only "Sign out everywhere" in Settings calls a route that runs
   `revokeRefreshTokens(uid)`.
+- **v1.1 (ADR-011):**
+  - **Hub sessions.** A first-factor token opens nothing. Data needs a hub session: a custom-token
+    `sid` claim plus a `sessions/{sid}` record. Rules and the API both check that the record is
+    unrevoked and unexpired.
+  - **Second factor.** Authenticator TOTP (RFC 6238, ±1 step, replay-protected). Lockout after 5
+    wrong codes for 15 minutes. 10 single-use recovery codes, stored hashed.
+  - **Devices.** Settings › Security lists devices (browser, OS, Vercel geo, IP hash only) and can
+    sign out one device, all others, or everywhere.
+  - **Step-up.** Sensitive actions need a code from within the last 15 minutes.
+  - **Audit log.** `users/{uid}/audit` records sign-ins, 2FA events, revokes, token create/revoke
+    and exports.
+  - **No sign-up.** The sign-in page has no sign-up. Also disable sign-up in the Firebase console
+    (Authentication › Settings › User actions).
 
 ## 4. SSRF guard (`lib/unfurl/safeFetch.ts`)
 

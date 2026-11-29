@@ -172,3 +172,40 @@ describe("AI provider transient errors", () => {
     vi.unstubAllGlobals();
   }, 15000);
 });
+
+describe("2FA primitives (v1.1 §2)", () => {
+  it("accepts the current TOTP step ±1, rejects wrong codes and replays", async () => {
+    const { generateSync } = await import("otplib");
+    const { checkTotp, newTotpSecret } = await import("@/lib/server/security");
+    const secret = newTotpSecret();
+    const now = Math.floor(Date.now() / 1000);
+    const step = checkTotp(secret, generateSync({ secret }));
+    expect(step).toBeGreaterThan(0);
+    expect(checkTotp(secret, generateSync({ secret, epoch: now - 30 }))).not.toBeNull();
+    expect(checkTotp(secret, generateSync({ secret, epoch: now - 120 }))).toBeNull();
+    expect(checkTotp(secret, "12345")).toBeNull();
+    expect(checkTotp(secret, generateSync({ secret }), step!)).toBeNull(); // replay of the same step
+  });
+  it("recovery codes are unique, readable and hashed case/format-insensitively", async () => {
+    const { generateRecoveryCodes, hashRecoveryCode } = await import("@/lib/server/security");
+    const codes = generateRecoveryCodes();
+    expect(codes).toHaveLength(10);
+    expect(new Set(codes).size).toBe(10);
+    for (const c of codes) expect(c).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/);
+    expect(hashRecoveryCode(codes[0]!)).toBe(hashRecoveryCode(` ${codes[0]!.toUpperCase().replace("-", " ")} `));
+    expect(hashRecoveryCode(codes[0]!)).not.toContain(codes[0]!.slice(0, 5));
+  });
+  it("device info parses UA and Vercel geo headers, storing only an IP hash", async () => {
+    const { deviceInfo } = await import("@/lib/server/security");
+    const req = new Request("https://x", {
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+        "x-vercel-ip-city": "Lahore", "x-vercel-ip-country": "PK", "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+      },
+    });
+    const d = deviceInfo(req);
+    expect(d).toMatchObject({ deviceName: "Chrome · Windows", city: "Lahore", country: "PK" });
+    expect(d.ipHash).toHaveLength(32);
+    expect(JSON.stringify(d)).not.toContain("203.0.113.9");
+  });
+});

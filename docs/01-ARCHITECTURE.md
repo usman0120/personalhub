@@ -146,7 +146,8 @@ IndexedDB and updated from the delta-sync listener.
 | `OWNER_EMAILS` | server | Comma-separated allow-list |
 | `KEY_ENCRYPTION_SECRET` | server | 32-byte base64 key for AES-256-GCM of user AI keys |
 | `KEY_ENCRYPTION_VERSION` | server | Integer for key rotation |
-| `CAPTURE_TOKEN_PEPPER` | server | Secret mixed into capture-token hashes |
+| `CAPTURE_TOKEN_PEPPER` | server | Secret mixed into capture-token hashes (also recovery-code and IP hashes) |
+| `MFA_ISSUER` | server | Optional. Name shown in authenticator apps (default `PersonalHub`) |
 | `STORAGE_DRIVER` | server | `none` (default) or `r2` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | server | Only if `r2` |
 | `APP_ORIGIN` | server | e.g. `https://personalhub-xyz.vercel.app`, used for CORS and links |

@@ -12,8 +12,11 @@ export default defineConfig({
   workers: 2,
   use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /security\.spec/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /security\.spec/ },
+    // 2FA enrolment and "sign out everywhere" revoke every session of the shared test owner, so this
+    // spec runs alone after the others.
+    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["desktop", "mobile"] },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

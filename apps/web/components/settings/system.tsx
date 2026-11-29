@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { GoogleAuthProvider, reauthenticateWithPopup, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { CheckCircle2, Copy, Download, Plus, Smartphone, Trash2, XCircle } from "lucide-react";
 import type { CaptureTokenInfo } from "@personalhub/shared";
 import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { purge, stores, updateSettings } from "@/lib/data/repos";
 import { buildExportZip, downloadBytes } from "@/lib/data/backup";
 import { firebaseAuth } from "@/lib/firebase/client";
-import { api, errorMessage } from "@/lib/api/client";
+import { api, ensureRecent2fa, errorMessage } from "@/lib/api/client";
 import { relativeTime, shortDate, toastError } from "@/lib/ui";
 import { Button, Checkbox, Field, Input, Select, Switch } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
@@ -188,6 +188,11 @@ export function DataSection() {
   };
 
   const exportZip = async () => {
+    try {
+      await ensureRecent2fa("export");
+    } catch (e) {
+      return toast.error(errorMessage(e));
+    }
     const bytes = buildExportZip(settings);
     downloadBytes(bytes, `personalhub-${new Date().toISOString().slice(0, 10)}.zip`);
     await updateSettings({ lastExportAt: Date.now() }).catch(() => {});
@@ -208,27 +213,12 @@ export function DataSection() {
   const deleteAll = async () => {
     setBusy(true);
     try {
-      const auth = firebaseAuth();
-      const providerId = auth.currentUser?.providerData[0]?.providerId;
-      if (providerId === "google.com") await reauthenticateWithPopup(auth.currentUser!, new GoogleAuthProvider());
-      else throw new Error("Sign out and sign in again, then retry within 5 minutes.");
-      await auth.currentUser!.getIdToken(true);
+      // With 2FA on, api() prompts for a fresh code; without it the server wants a sign-in < 5 min old.
       await api("/api/data/delete-all", { body: { confirm: "DELETE" } });
       toast.success("All data deleted");
-      await signOut(auth);
+      await signOut(firebaseAuth());
     } catch (e) {
-      // Email/password users: a fresh sign-in satisfies the server's 5-minute check.
-      const msg = errorMessage(e);
-      if (/sign in again/i.test(msg)) {
-        try {
-          await api("/api/data/delete-all", { body: { confirm: "DELETE" } });
-          toast.success("All data deleted");
-          await signOut(firebaseAuth());
-          return;
-        } catch (e2) {
-          toast.error(errorMessage(e2));
-        }
-      } else toast.error(msg);
+      toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }

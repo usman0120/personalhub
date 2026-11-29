@@ -4,11 +4,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+    // v1.1 §2: data needs a live hub session bound to this device. The `sid` claim exists only in
+    // tokens minted from the server's custom token (after 2FA when enrolled); first-factor tokens fail.
+    function liveSession() {
+      let s = get(/databases/$(database)/documents/sessions/$(request.auth.token.sid)).data;
+      return s.uid == request.auth.uid && s.revoked == false && s.expiresAt > request.time;
+    }
     function isOwner(uid) {
       return signedIn()
         && request.auth.uid == uid
         && request.auth.token.email_verified == true
-        && request.auth.token.email in OWNER_EMAILS_PLACEHOLDER;
+        && request.auth.token.email in OWNER_EMAILS_PLACEHOLDER
+        && request.auth.token.sid is string
+        && liveSession();
     }
     function d() { return request.resource.data; }
     function str(v, max) { return v is string && v.size() <= max; }
@@ -164,6 +172,18 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow write: if false;
       }
+
+      // Security audit trail: server-written, read-only for the owner.
+      match /audit/{id} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    // Hub sessions: server-written. A device may read only its own record (to notice revocation).
+    match /sessions/{sid} {
+      allow get: if signedIn() && request.auth.token.sid == sid && resource.data.uid == request.auth.uid;
+      allow list, write: if false;
     }
 
     // Server-only collections

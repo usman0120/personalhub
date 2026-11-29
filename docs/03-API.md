@@ -80,6 +80,10 @@ carries `actions[]` (status `proposed`). Persist both messages.
 ### `POST /api/ai/test` — `idToken`
 `in: { providerId }` → sends a 1-token ping → `{ ok, latencyMs, model }`.
 
+### `GET /api/ai/models?providerId=` — `idToken`
+Lists model ids the stored key can use for text generation → `{ models: string[] }`. Feeds the
+model picker in Settings › AI so retired or misspelled ids are caught before a task runs.
+
 ## Settings & secrets
 
 ### `PUT /api/settings/ai-key` — `idToken`

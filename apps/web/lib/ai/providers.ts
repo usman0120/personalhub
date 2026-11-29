@@ -23,6 +23,8 @@ export interface AIProvider {
   generateJSON<T>(req: GenerateJSONRequest<T>): Promise<{ data: T; usage: Usage }>;
   streamChat(req: { model: string; system: string; messages: ChatMessage[]; maxTokens: number; timeoutMs?: number }): AsyncIterable<string>;
   ping(model: string): Promise<{ latencyMs: number }>;
+  /** Model ids this key can use for text generation (for the Settings › AI picker). */
+  listModels(): Promise<string[]>;
 }
 
 const DEFAULT_BASE: Partial<Record<AiProviderType, string>> = {
@@ -40,6 +42,9 @@ async function http(url: string, init: RequestInit & { timeoutMs?: number }): Pr
       throw fail("RATE_LIMITED", `The AI provider is rate limiting. Try again in ${retryAfter}s`, { retryAfter });
     }
     if (res.status === 401 || res.status === 403) throw fail("UPSTREAM_ERROR", "The AI provider rejected the API key");
+    if (res.status === 404) {
+      throw fail("UPSTREAM_ERROR", "The AI provider doesn't recognise this model id. Pick one from the list in Settings › AI");
+    }
     if (!res.ok) throw fail("UPSTREAM_ERROR", `The AI provider returned ${res.status}`);
     return res;
   } catch (e) {
@@ -183,6 +188,10 @@ export function openAiCompatible(id: string, type: AiProviderType, apiKey: strin
       });
       return { latencyMs: Date.now() - t };
     },
+    async listModels() {
+      const j = await (await http(`${base}/models`, { headers, timeoutMs: 15000 })).json();
+      return ((j.data ?? []) as { id: string }[]).map((m) => m.id).sort();
+    },
   };
 }
 
@@ -236,6 +245,13 @@ export function gemini(id: string, apiKey: string): AIProvider {
       });
       return { latencyMs: Date.now() - t };
     },
+    async listModels() {
+      const j = await (await http(`${base}?pageSize=1000`, { headers, timeoutMs: 15000 })).json();
+      return ((j.models ?? []) as { name: string; supportedGenerationMethods?: string[] }[])
+        .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+        .map((m) => m.name.replace(/^models\//, ""))
+        .sort();
+    },
   };
 }
 
@@ -277,6 +293,10 @@ export function anthropic(id: string, apiKey: string): AIProvider {
       await http(url, { method: "POST", headers, timeoutMs: 15000, body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: "user", content: "ping" }] }) });
       return { latencyMs: Date.now() - t };
     },
+    async listModels() {
+      const j = await (await http("https://api.anthropic.com/v1/models?limit=1000", { headers, timeoutMs: 15000 })).json();
+      return ((j.data ?? []) as { id: string }[]).map((m) => m.id);
+    },
   };
 }
 
@@ -314,6 +334,9 @@ export function mockProvider(): AIProvider {
     },
     async ping() {
       return { latencyMs: 1 };
+    },
+    async listModels() {
+      return ["mock-fast", "mock-smart"];
     },
   };
 }

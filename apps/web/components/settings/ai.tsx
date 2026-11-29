@@ -81,6 +81,20 @@ export function AiSection() {
   const [addOpen, setAddOpen] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
   const usage = useMonthUsage();
+  // Model ids each provider's key can use, loaded once per provider to suggest valid ids.
+  const [models, setModels] = useState<Record<string, string[]>>({});
+  const providerIds = ai.providers.map((p) => p.id).join(",");
+  useEffect(() => {
+    let live = true;
+    for (const id of providerIds ? providerIds.split(",") : []) {
+      api<{ models: string[] }>(`/api/ai/models?providerId=${encodeURIComponent(id)}`)
+        .then((r) => live && setModels((m) => ({ ...m, [id]: r.models })))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [providerIds]);
   // Dotted paths so server-managed fields (providers) are never overwritten by a stale client copy.
   const save = (patch: Partial<AiSettings>) =>
     updateSettings(Object.fromEntries(Object.entries(patch).map(([k, v]) => [`ai.${k}`, v]))).catch(toastError);
@@ -140,6 +154,11 @@ export function AiSection() {
         </ul>
       ) : <p className="rounded-lg border border-dashed px-3 py-4 text-[13px] text-muted-foreground">No providers yet. Gemini and Groq both offer free API keys.</p>}
 
+      {Object.entries(models).map(([id, list]) => (
+        <datalist key={id} id={`models-${id}`}>
+          {list.map((m) => <option key={m} value={m} />)}
+        </datalist>
+      ))}
       <h3 className="mt-6 mb-2 text-[13.5px] font-semibold">Models per task</h3>
       <div className="divide-y rounded-lg border">
         {AI_TASKS.map((t) => {
@@ -153,8 +172,22 @@ export function AiSection() {
                 <option value="">{t === "summarize" || t === "extract" ? "Same as classify" : "Not set"}</option>
                 {ai.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </Select>
-              <Input defaultValue={tm?.model ?? ""} key={`${t}-${tm?.providerId}`} disabled={!tm} placeholder="model id, e.g. gemini-flash-latest" onBlur={(e) => tm && e.target.value !== tm.model && setTask(t, { model: e.target.value.trim() })} className="h-8 text-[13px]" aria-label={`${t} model`} />
-              <p className="text-[11.5px] text-muted-foreground sm:col-span-3 sm:col-start-2">{TASK_HINT[t]}</p>
+              <Input
+                defaultValue={tm?.model ?? ""}
+                key={`${t}-${tm?.providerId}`}
+                disabled={!tm}
+                list={tm ? `models-${tm.providerId}` : undefined}
+                placeholder={tm && models[tm.providerId]?.length ? "Choose or type a model id" : "model id, e.g. gemini-flash-latest"}
+                onBlur={(e) => tm && e.target.value.trim() !== tm.model && setTask(t, { model: e.target.value.trim() })}
+                className="h-8 text-[13px]"
+                aria-label={`${t} model`}
+              />
+              <p className="text-[11.5px] text-muted-foreground sm:col-span-3 sm:col-start-2">
+                {TASK_HINT[t]}
+                {tm?.model && models[tm.providerId]?.length && !models[tm.providerId]!.includes(tm.model) ? (
+                  <span className="text-destructive"> · “{tm.model}” isn’t available on this key; choose another.</span>
+                ) : null}
+              </p>
             </div>
           );
         })}

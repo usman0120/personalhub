@@ -28,8 +28,21 @@ export const GET = route(["idToken"], async (req, auth, params) => {
   return ok(req, { url: presign("GET", key, 600) });
 });
 
-/** POST /api/storage/upload-url */
+/** POST /api/storage/upload-url (legacy share flow) · POST /api/storage/test (upload, read, delete 1 KB) */
 export const POST = route(["idToken"], async (req, auth, params) => {
+  if (params.action === "test") {
+    requireR2();
+    const key = `u/${auth.uid}/_test/${randomUUID()}.txt`;
+    const body = "x".repeat(1024);
+    const steps: Record<string, string> = {};
+    const put = await fetch(presign("PUT", key, 60), { method: "PUT", body, headers: { "content-type": "text/plain" } });
+    steps.upload = put.ok ? "ok" : `failed (${put.status})`;
+    const get = put.ok ? await fetch(presign("GET", key, 60)) : null;
+    steps.read = get ? (get.ok && (await get.text()) === body ? "ok" : `failed (${get.status})`) : "skipped";
+    const del = put.ok ? await fetch(presign("DELETE", key, 60), { method: "DELETE" }) : null;
+    steps.delete = del ? (del.ok || del.status === 204 ? "ok" : `failed (${del.status})`) : "skipped";
+    return ok(req, { ok: Object.values(steps).every((v) => v === "ok"), steps });
+  }
   if (params.action !== "upload-url") throw fail("NOT_FOUND", "Unknown storage action");
   requireR2();
   const input = await readJson(req, UploadInput);

@@ -153,7 +153,7 @@ function Sessions() {
         </div>
       </div>
       {error ? <ErrorState message={error} onRetry={load} /> : !list ? <ListSkeleton rows={2} /> : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-lg border" aria-label="Signed-in devices">
           {list.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-3 py-2.5">
               <Monitor className="size-4 shrink-0 text-muted-foreground" />
@@ -213,7 +213,7 @@ function AuditLog() {
       {error ? <ErrorState message={error} onRetry={load} /> : !rows ? <ListSkeleton rows={3} /> : rows.length === 0 ? (
         <p className="rounded-lg border border-dashed px-3 py-4 text-[13px] text-muted-foreground">No security events yet.</p>
       ) : (
-        <ul className="divide-y rounded-lg border text-[13px]">
+        <ul className="divide-y rounded-lg border text-[13px]" aria-label="Security log">
           {rows.map((r) => (
             <li key={r.id} className="flex gap-3 px-3 py-2">
               <span className="w-28 shrink-0 text-muted-foreground tabular-nums">{shortDate(r.createdAt, true)}</span>

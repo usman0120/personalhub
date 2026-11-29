@@ -25,7 +25,7 @@ export function Providers({ children, nonce }: { children: ReactNode; nonce?: st
         <TipProvider>
           <ThemeSync />
           {children}
-          <Toaster position="bottom-right" closeButton toastOptions={{ className: "text-[13px]" }} />
+          <Toaster position="bottom-right" mobileOffset={{ bottom: "calc(72px + env(safe-area-inset-bottom))" }} closeButton toastOptions={{ className: "text-[13px]" }} />
         </TipProvider>
       </HubProvider>
     </ThemeProvider>

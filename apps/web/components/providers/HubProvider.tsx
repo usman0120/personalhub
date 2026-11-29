@@ -44,9 +44,24 @@ interface HubContext {
 const Ctx = createContext<HubContext | null>(null);
 const OWNER_OK_KEY = "ph-owner-ok";
 
-/** Maps an /api/me failure to the message shown on sign-in, or null when offline (keep going). */
+/** /api/me, retrying rate limits (a burst of requests is not a reason to sign the owner out). */
+async function meWithRetry(attempts = 3): Promise<MeResponse> {
+  for (let i = 1; ; i++) {
+    try {
+      return await api<MeResponse>("/api/me");
+    } catch (e) {
+      if (!(e instanceof ClientApiError && e.code === "RATE_LIMITED") || i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, Math.min(5, e.retryAfter ?? 2) * 1000));
+    }
+  }
+}
+
+/**
+ * Maps an /api/me failure to the message shown on sign-in, or null to keep going: offline, or still
+ * rate-limited after retries (transient; the next request re-checks the session anyway).
+ */
 export function ownerRejection(e: unknown, emailVerified: boolean): string | null {
-  if (e instanceof ClientApiError && e.code === "NETWORK") return null;
+  if (e instanceof ClientApiError && (e.code === "NETWORK" || e.code === "RATE_LIMITED")) return null;
   if (e instanceof ClientApiError && (e.code === "FORBIDDEN" || e.code === "UNAUTHENTICATED")) {
     if (!emailVerified) return "Verify your email address first, then sign in again.";
     return e.code === "FORBIDDEN" ? "This PersonalHub belongs to someone else." : "Your session could not be verified. Sign in again.";
@@ -151,7 +166,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
 
       // Owner check (server allow-list) + session check. A previous successful check for this uid lets
       // the app render straight from the Firestore cache while /api/me runs in the background (§8.1).
-      const check = api<MeResponse>("/api/me").then(
+      const check = meWithRetry().then(
         (me) => {
           setSecurity(me.mfa);
           if (!me.session) return "This device was signed out. Sign in again.";

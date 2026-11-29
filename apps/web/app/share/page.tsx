@@ -11,6 +11,8 @@ import { createItem, saveBlob, updateItem } from "@/lib/data/repos";
 import { aiFollowUp, unfurlInBackground } from "@/lib/data/itemActions";
 import { api } from "@/lib/api/client";
 import { compressImage, makeThumbnail } from "@/lib/image";
+import { savedLabel, uploadFile } from "@/lib/files/upload";
+import { uploadWithToast } from "@/components/item/Attachments";
 import { AreaPicker, TagInput } from "@/components/item/inputs";
 import { Button, Spinner, Textarea } from "@/components/ui/primitives";
 
@@ -55,7 +57,9 @@ function ShareScreen() {
     if (isHttpUrl(payload.url)) return payload.url;
     return extractFirstUrl(payload.text) ?? extractFirstUrl(payload.title);
   }, [payload]);
-  const image = payload?.files?.[0] ?? null;
+  const sharedFile = payload?.files?.[0] ?? null;
+  const image = sharedFile && (sharedFile as Blob).type.startsWith("image/") ? sharedFile : null;
+  const sharedDoc = !image ? sharedFile : null; // e.g. a PDF (§3.4), stored as an attachment
   const kind = image ? "image" : url ? "link" : "note";
   const sharedText = useMemo(() => {
     if (!payload) return "";
@@ -78,6 +82,16 @@ function ShareScreen() {
     setState("saving");
     try {
       const aiOn = settings.ai.enabled && settings.ai.suggestOnCapture && navigator.onLine;
+      if (sharedDoc) {
+        const f = sharedDoc instanceof File ? sharedDoc : new File([sharedDoc as Blob], "shared-file", { type: (sharedDoc as Blob).type });
+        const r = await createItem({ kind: "note", source: "share", title: payload.title || f.name, note: [note, sharedText].filter(Boolean).join("\n\n"), areaId, tags });
+        setItemId(r.id);
+        setState("saved");
+        if (settings.storageMode === "r2") void uploadWithToast([f], r.id);
+        else setVisionNote("File not stored: turn on R2 in Settings › Storage");
+        if (payload.id !== "get") void del(payload.id, shareStore());
+        return r.id;
+      }
       if (image) {
         const c = await compressImage(image, 1600, 0.8);
         const r = await createItem({
@@ -111,10 +125,13 @@ function ShareScreen() {
     const patch: Parameters<typeof updateItem>[1] = {};
     const imageMeta = { width: c.width, height: c.height, mime: "image/webp", bytes: c.bytes } as NonNullable<Parameters<typeof updateItem>[1]["image"]>;
     try {
-      if (settings.storageMode === "r2") {
-        const { key, url: put } = await api<{ key: string; url: string }>("/api/storage/upload-url", { body: { itemId: id, mime: "image/webp", bytes: c.bytes } });
-        await fetch(put, { method: "PUT", body: c.blob, headers: { "content-type": "image/webp" } });
-        imageMeta.storageKey = key;
+      if (settings.storageMode === "r2" && image) {
+        // v1.1 §3: the original goes through the compression worker straight to R2.
+        const file = image instanceof File ? image : new File([image as Blob], "shared-image", { type: (image as Blob).type || "image/png" });
+        const up = await uploadFile(file, id);
+        Object.assign(imageMeta, { fileId: up.fileId, width: up.width ?? c.width, height: up.height ?? c.height, mime: up.mime, bytes: up.bytes });
+        const saved = savedLabel(up);
+        if (saved) setVisionNote(saved);
       } else if (settings.thumbnails) {
         const thumb = await makeThumbnail(c.blob);
         if (thumb) imageMeta.blobId = await saveBlob(id, thumb);

@@ -227,3 +227,19 @@ describe("hub sessions (v1.1 §2)", () => {
     await assertFails(getDoc(doc(owner(), "private/u1/mfa/totp")));
   });
 });
+
+describe("files + attachments (v1.1 §3)", () => {
+  it("owner reads file metadata but can never write it", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore() as unknown as Firestore, "users/u1/files/f1"), { key: "u/u1/x.webp", itemId: "i1" });
+    });
+    await assertSucceeds(getDoc(doc(owner(), "users/u1/files/f1")));
+    await assertFails(setDoc(doc(owner(), "users/u1/files/f2"), { key: "u/u1/evil" }));
+    await assertFails(getDoc(doc(stranger(), "users/u1/files/f1")));
+  });
+  it("items accept an attachments list of at most 20 ids", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "users/u1/items/a"), item({ attachments: ["f1", "f2"] })));
+    await assertFails(setDoc(doc(owner(), "users/u1/items/b"), item({ attachments: Array.from({ length: 21 }, (_, i) => `f${i}`) })));
+    await assertFails(setDoc(doc(owner(), "users/u1/items/c"), item({ attachments: "f1" })));
+  });
+});

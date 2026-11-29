@@ -354,3 +354,15 @@ and validators (`validProject`, `validTask`, `validRule`, …) in Phase 1–5 as
 collection is implemented, and cover each with rules tests (owner allowed, other user
 denied, unauthenticated denied, bad shape denied, server-only denied). `aiUsage` is
 written only by the server.
+
+### 2.13 `files/{fileId}` (v1.1 §3, ADR-010) — server-written, owner read-only
+
+```ts
+{ key: string,               // u/{uid}/{yyyy}/{mm}/{fileId}.{ext} in the R2 bucket
+  thumbKey: string|null,     // ...-thumb.webp (images)
+  name, mime, bytes, originalBytes, width|null, height|null, sha256,
+  itemId, kind: "image"|"pdf"|"document"|"other", status: "pending"|"ready", createdAt: number }
+```
+
+Items gain `attachments?: string[]` (file ids, at most 20; rules check list ≤ 20) and
+`image.fileId` for image items whose picture is in R2.

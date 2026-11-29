@@ -78,7 +78,7 @@ test("password alone is not enough; a code opens a session that can be revoked r
   // Device A signs B out remotely; B's open app leaves right away (session listener + rules).
   const a = deviceA!;
   await a.reload();
-  const otherRow = a.getByRole("listitem").filter({ hasNotText: "This device" }).filter({ hasText: "Chrome" });
+  const otherRow = a.getByRole("list", { name: "Signed-in devices" }).getByRole("listitem").filter({ hasNotText: "This device" });
   await expect(otherRow).toHaveCount(1, { timeout: 15_000 });
   await otherRow.getByRole("button", { name: "Sign out" }).click();
   await expect(b).toHaveURL(/\/signin/, { timeout: 15_000 });

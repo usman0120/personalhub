@@ -5,7 +5,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { signOut } from "firebase/auth";
 import { CheckCircle2, Copy, Download, Plus, Smartphone, Trash2, XCircle } from "lucide-react";
-import type { CaptureTokenInfo } from "@personalhub/shared";
+import { FILE_LIMITS, type CaptureTokenInfo } from "@personalhub/shared";
+import { formatBytes } from "@/lib/files/upload";
 import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { purge, stores, updateSettings } from "@/lib/data/repos";
 import { buildExportZip, downloadBytes } from "@/lib/data/backup";
@@ -147,28 +148,97 @@ Content-Type: application/json
   );
 }
 
+interface StorageUsage { driver: string; configured: boolean; files: number; bytes: number; savedBytes: number; limitBytes: number }
+
+const R2_STEPS = [
+  "Cloudflare dashboard → R2: the bucket personalhub-files exists (private, no public access).",
+  "R2 → Manage API tokens → Create token: Object Read & Write, applied to personalhub-files only.",
+  "CORS on the bucket allows PUT and GET from this site (and http://localhost:3000 for development).",
+  "Vercel → Settings → Environment Variables: STORAGE_DRIVER=r2, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET=personalhub-files. Redeploy.",
+  "Press Test connection below, then choose Cloudflare R2 as the mode.",
+];
+
 export function StorageSection() {
   const settings = useSettings();
-  const [server, setServer] = useState<{ driver: string; configured: boolean } | null>(null);
-  useEffect(() => {
-    api<{ driver: string; configured: boolean }>("/api/storage/status").then(setServer).catch(() => setServer({ driver: "none", configured: false }));
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<{ ok: boolean; steps: Record<string, string> } | null>(null);
+  const load = useCallback(() => {
+    api<StorageUsage>("/api/files/usage")
+      .then(setUsage)
+      .catch(() => setUsage({ driver: "none", configured: false, files: 0, bytes: 0, savedBytes: 0, limitBytes: 10 * 1024 ** 3 }));
   }, []);
-  const images = stores.items.all().filter((i) => !i.isDeleted && i.image?.blobId).length;
+  useEffect(load, [load]);
+  const thumbs = stores.items.all().filter((i) => !i.isDeleted && i.image?.blobId).length;
+  const ready = usage?.driver === "r2" && usage.configured;
+  const ratio = usage ? usage.bytes / usage.limitBytes : 0;
+
+  const runTest = async () => {
+    setTesting(true);
+    setTest(null);
+    try {
+      setTest(await api<{ ok: boolean; steps: Record<string, string> }>("/api/storage/test", { body: {} }));
+    } catch (e) {
+      setTest({ ok: false, steps: { error: errorMessage(e) } });
+    } finally {
+      setTesting(false);
+    }
+  };
+
   return (
     <>
-      <SectionTitle title="Storage" description="By default no image files are stored. Originals stay on your device." />
-      <SettingRow title="Mode" description={server ? `Server driver: ${server.driver}${server.driver === "r2" ? (server.configured ? " (configured)" : " (missing credentials)") : ""}` : "Checking server…"}>
-        <Select value={settings.storageMode} onChange={(e) => void updateSettings({ storageMode: e.target.value }).catch(toastError)} className="w-44">
+      <SectionTitle title="Storage" description="Files go to one private Cloudflare R2 bucket, compressed on your device first. Without R2, no files are stored." />
+      <SettingRow
+        title="Mode"
+        description={usage ? `Server: ${usage.driver === "r2" ? (usage.configured ? "Cloudflare R2 ready" : "R2 selected but credentials are missing") : "no file storage"}` : "Checking server…"}
+      >
+        <Select value={settings.storageMode} onChange={(e) => void updateSettings({ storageMode: e.target.value }).catch(toastError)} className="w-44" aria-label="Storage mode">
           <option value="none">No files</option>
-          <option value="r2" disabled={!server?.configured}>Cloudflare R2</option>
+          <option value="r2" disabled={!ready}>Cloudflare R2</option>
         </Select>
       </SettingRow>
-      <SettingRow title="Thumbnails" description="Store a small (≤ 60 KB) WebP thumbnail in Firestore for shared screenshots.">
+      <SettingRow title="Test connection" description="Uploads, reads and deletes a 1 KB test file.">
+        <div className="flex flex-col items-end gap-1">
+          <Button size="sm" variant="outline" disabled={!ready} loading={testing} onClick={() => void runTest()}>Test connection</Button>
+          {test ? (
+            <span className={test.ok ? "text-[12px] text-success" : "text-[12px] text-destructive"}>
+              {test.ok ? <CheckCircle2 className="mr-1 inline size-3" /> : <XCircle className="mr-1 inline size-3" />}
+              {Object.entries(test.steps).map(([k, v]) => `${k}: ${v}`).join(" · ")}
+            </span>
+          ) : null}
+        </div>
+      </SettingRow>
+      {usage && usage.driver === "r2" ? (
+        <div className="border-b py-3.5">
+          <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
+            <span className="font-medium">Storage used</span>
+            <span className="tabular-nums text-muted-foreground">{formatBytes(usage.bytes)} of {formatBytes(usage.limitBytes)} free tier · {usage.files} files</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Storage used" aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className={ratio >= FILE_LIMITS.warnRatio ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${Math.min(100, Math.max(ratio * 100, usage.bytes ? 1 : 0))}%` }} />
+          </div>
+          <p className="mt-1.5 text-[12px] text-muted-foreground">
+            {ratio >= FILE_LIMITS.warnRatio ? "Over 80% of the free tier: delete large files or empty the trash. " : ""}
+            Compression saved {formatBytes(usage.savedBytes)}.
+          </p>
+        </div>
+      ) : null}
+      {!ready ? (
+        <div className="mt-5 rounded-lg border p-3.5">
+          <h3 className="mb-2 text-[13px] font-semibold">Set up R2 (one time)</h3>
+          <ol className="list-decimal space-y-1.5 pl-5 text-[12.5px] text-muted-foreground">
+            {R2_STEPS.map((t) => <li key={t}>{t}</li>)}
+          </ol>
+        </div>
+      ) : null}
+      <SettingRow title="Thumbnails without R2" description="In “No files” mode, keep a small (≤ 60 KB) WebP thumbnail of shared screenshots in Firestore.">
         <Switch checked={settings.thumbnails} label="Thumbnails" onChange={(v) => void updateSettings({ thumbnails: v }).catch(toastError)} />
       </SettingRow>
-      <SettingRow title="Usage estimate">
-        <span className="text-[13px] tabular-nums text-muted-foreground">{images} thumbnails · ~{Math.round((images * 45) / 1024)} MB</span>
-      </SettingRow>
+      {thumbs ? (
+        <SettingRow title="Firestore thumbnails">
+          <span className="text-[13px] tabular-nums text-muted-foreground">{thumbs} · ~{Math.round((thumbs * 45) / 1024)} MB</span>
+        </SettingRow>
+      ) : null}
     </>
   );
 }

@@ -68,7 +68,7 @@ export const ItemSchema = z.object({
   image: z
     .object({
       width: z.number(), height: z.number(), mime: z.string(), bytes: z.number(),
-      blobId: z.string().optional(), storageKey: z.string().optional(), ocrText: z.string().optional(),
+      blobId: z.string().optional(), storageKey: z.string().optional(), fileId: z.string().optional(), ocrText: z.string().optional(),
     })
     .optional(),
   unfurl: z.object({
@@ -86,9 +86,31 @@ export const ItemSchema = z.object({
     error: z.string().optional(),
   }),
   rulesApplied: z.array(z.string()),
+  /** v1.1 §3: ids of users/{uid}/files docs (R2 objects). Written by the server. */
+  attachments: z.array(z.string()).max(20).optional(),
   ...syncFields,
 });
 export type Item = z.infer<typeof ItemSchema>;
+
+/** users/{uid}/files/{fileId} — server-written metadata for an R2 object (§3.2). */
+export const FileDocSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  thumbKey: z.string().nullable(),
+  name: z.string().max(200),
+  mime: z.string(),
+  bytes: z.number().int().nonnegative(),
+  originalBytes: z.number().int().nonnegative(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  sha256: z.string(),
+  itemId: z.string(),
+  kind: z.enum(["image", "pdf", "document", "other"]),
+  status: z.enum(["pending", "ready"]),
+  ocrText: z.string().optional(),
+  createdAt: z.number(),
+});
+export type FileDoc = z.infer<typeof FileDocSchema>;
 
 export const AreaSchema = z.object({
   id: z.string(),

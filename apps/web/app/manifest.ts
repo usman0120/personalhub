@@ -24,7 +24,7 @@ export default function manifest(): MetadataRoute.Manifest & { share_target: unk
         title: "title",
         text: "text",
         url: "url",
-        files: [{ name: "files", accept: ["image/png", "image/jpeg", "image/webp", "image/gif"] }],
+        files: [{ name: "files", accept: ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"] }],
       },
     },
     shortcuts: [

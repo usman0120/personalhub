@@ -102,12 +102,10 @@ export async function authenticate(req: Request, modes: AuthMode[], opts: AuthOp
 export async function rateLimit(uid: string, bucket: string, limit: number, windowSec = 60): Promise<void> {
   const windowId = Math.floor(Date.now() / (windowSec * 1000));
   const ref = adminDb().collection("rateLimits").doc(`${uid}_${bucket}_${windowId}`);
-  const count = await adminDb().runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const next = ((snap.data()?.count as number) ?? 0) + 1;
-    tx.set(ref, { count: next, windowStart: Timestamp.fromMillis(windowId * windowSec * 1000) });
-    return next;
-  });
+  // Atomic increment + read instead of a transaction: parallel requests (page load fires several)
+  // made transactions on this one doc contend and retry for seconds. A rare off-by-one is fine here.
+  await ref.set({ count: FieldValue.increment(1), windowStart: Timestamp.fromMillis(windowId * windowSec * 1000) }, { merge: true });
+  const count = ((await ref.get()).data()?.count as number) ?? 1;
   if (count > limit) {
     const retryAfter = windowSec - Math.floor((Date.now() / 1000) % windowSec);
     throw fail("RATE_LIMITED", `Too many requests. Try again in ${retryAfter}s`, { retryAfter });

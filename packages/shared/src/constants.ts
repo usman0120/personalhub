@@ -19,7 +19,21 @@ export const SIGN_IN_METHODS = ["password", "google", "github", "apple", "micros
 export const TWO_FACTOR_TYPES = ["none", "authenticator", "passkey", "security-key", "sms", "email"] as const;
 export const ACCOUNT_STATUSES = ["active", "dormant", "to-close", "closed"] as const;
 export const IDEA_STAGES = ["someday", "exploring", "promoted", "dropped"] as const;
-export const TOKEN_SCOPES = ["capture", "read:taxonomy"] as const;
+export const TOKEN_SCOPES = ["capture", "read:taxonomy", "files:upload"] as const;
+
+/** v1.1 §3 attachments: allowed types (executables refused), 25 MB each, 20 per item, 10 GB free tier. */
+export const FILE_MIME_ALLOW = [
+  "image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/heic", "image/heif", "image/avif",
+  "application/pdf", "text/plain", "text/markdown", "text/csv",
+  "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/zip", "application/x-zip-compressed",
+] as const;
+export const FILE_LIMITS = { maxBytes: 25 * 1024 * 1024, perItem: 20, freeTierBytes: 10 * 1024 ** 3, warnRatio: 0.8 } as const;
+export type FileKind = "image" | "pdf" | "document" | "other";
+export const fileKindOf = (mime: string): FileKind =>
+  mime.startsWith("image/") ? "image" : mime === "application/pdf" ? "pdf" : /word|sheet|excel|presentation|powerpoint|text\//.test(mime) ? "document" : "other";
 
 /** Platforms whose pages sit behind a login wall: unfurl returns "blocked" without retrying. */
 export const LOGIN_WALL_PLATFORMS = ["instagram", "tiktok", "facebook", "linkedin"] as const;

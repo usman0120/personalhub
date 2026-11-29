@@ -42,3 +42,10 @@ Add questions/assumptions here while building.
 17. **ua-parser-js v1 (MIT)** is used instead of v2, which is AGPL-3.0.
 18. **Exact-time reminders without an external trigger:** per the owner, no cron-job.org or other
     third-party scheduler for now. Only Vercel's built-in daily cron (§4.3).
+19. **"Upload original instead"** (§3.3) is an *Original quality* toggle in the item's Files
+    section, applied before upload. Re-uploading later would need the original, which isn't kept.
+20. **Paste/drop targets (§3.4):** Quick capture and the item detail. An Inbox card opens the item
+    detail, which accepts drops, so cards don't get a separate drop zone.
+21. **Dedupe:** an identical file (same SHA-256) on the same item isn't uploaded twice. On another
+    item it is uploaded again and the toast says so (there is no shared object reference counting).
+22. **Usage meter** counts the full-size objects; thumbnails (~30 KB each) aren't counted.

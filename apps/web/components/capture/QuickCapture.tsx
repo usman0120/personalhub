@@ -11,6 +11,31 @@ import { toastError } from "@/lib/ui";
 import { Button, cn, Kbd } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
 import { saveQuickAdd } from "./quickAdd";
+import { createItem, updateItem } from "@/lib/data/repos";
+import { checkFile, uploadedMeta } from "@/lib/files/upload";
+import { filesFromEvent, uploadWithToast } from "@/components/item/Attachments";
+
+/**
+ * Pasted/dropped files (§3.4): one image → an image item; anything else → a note with attachments.
+ * The text typed so far becomes the title.
+ */
+async function captureFiles(files: File[], title: string) {
+  const bad = files.map(checkFile).find(Boolean);
+  if (bad) return void toast.error(bad);
+  const single = files.length === 1 && files[0]!.type.startsWith("image/") ? files[0]! : null;
+  const { id } = await createItem({
+    kind: single ? "image" : "note",
+    source: "web",
+    title: title || (single ? `Screenshot ${new Date().toLocaleString()}` : files.map((f) => f.name).join(", ").slice(0, 300)),
+    note: "",
+    ...(single ? { extra: { image: { width: 0, height: 0, mime: single.type, bytes: single.size } } } : {}),
+  });
+  const ids = await uploadWithToast(files, id);
+  if (single && ids[0]) {
+    const meta = uploadedMeta(ids[0]);
+    await updateItem(id, { image: { width: meta?.width ?? 0, height: meta?.height ?? 0, mime: meta?.mime ?? single.type, bytes: meta?.bytes ?? single.size, fileId: ids[0] } });
+  }
+}
 
 const TYPE_META = {
   link: { icon: Link2, label: "Link" },
@@ -45,6 +70,15 @@ export function QuickCaptureBox({ autoFocus, initial = "", onSaved, className }:
       setSaving(false);
     }
   };
+  const takeFiles = (e: React.ClipboardEvent | React.DragEvent) => {
+    const files = filesFromEvent(e as unknown as { clipboardData?: DataTransfer; dataTransfer?: DataTransfer });
+    if (!files.length) return;
+    e.preventDefault();
+    if (settings.storageMode !== "r2") return void toast.error("Turn on Cloudflare R2 in Settings › Storage to save files");
+    const title = text.trim();
+    setText("");
+    void captureFiles(files, title).then(() => onSaved?.(), toastError);
+  };
   const Meta = type ? TYPE_META[type] : null;
   return (
     <div className={cn("rounded-lg border bg-card shadow-xs focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/20", className)}>
@@ -58,6 +92,8 @@ export function QuickCaptureBox({ autoFocus, initial = "", onSaved, className }:
             void save();
           }
         }}
+        onPaste={takeFiles}
+        onDrop={takeFiles}
         rows={2}
         aria-label="Quick capture"
         placeholder="Paste a link, jot a note…   todo: call client fri 5pm !1   idea: …   #tag @area"

@@ -19,15 +19,19 @@ function restoreSnapshot(prev: Item[], fields: Array<keyof Item>) {
 
 export async function setStatus(ids: string[], status: Item["status"], label?: string) {
   const prev = snapshot(ids);
-  await bulkUpdateItems(ids, (i) => ({ status, reviewedAt: status === "inbox" ? null : i.reviewedAt ?? Date.now() })).catch(toastError);
+  // Local state updates at once; the server write (which never resolves while offline) runs in the
+  // background, so the Undo toast shows immediately.
+  const write = bulkUpdateItems(ids, (i) => ({ status, reviewedAt: status === "inbox" ? null : i.reviewedAt ?? Date.now() })).catch(toastError);
   undoToast(label ?? `${ids.length === 1 ? "Item" : `${ids.length} items`} ${status === "archived" ? "archived" : status === "active" ? "kept" : "moved to Inbox"}`, () =>
     restoreSnapshot(prev, ["status", "reviewedAt"]),
   );
+  await write;
 }
 
 export async function trashItems(ids: string[]) {
-  await Promise.all(ids.map((id) => softDelete("items", id))).catch(toastError);
+  const write = Promise.all(ids.map((id) => softDelete("items", id))).catch(toastError);
   undoToast(`${ids.length === 1 ? "Item" : `${ids.length} items`} moved to Trash`, () => Promise.all(ids.map((id) => restore("items", id))));
+  await write;
 }
 
 export async function moveToArea(ids: string[], areaId: string | null) {

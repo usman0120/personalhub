@@ -209,3 +209,46 @@ describe("2FA primitives (v1.1 §2)", () => {
     expect(JSON.stringify(d)).not.toContain("203.0.113.9");
   });
 });
+
+describe("files: compression decisions and keys (v1.1 §3)", () => {
+  it("picks a strategy per type and keeps originals unless ≥10% smaller", async () => {
+    const { strategyFor, worthIt, fitWithin } = await import("@/lib/files/ssim");
+    expect(strategyFor("image/jpeg")).toBe("photo");
+    expect(strategyFor("image/png")).toBe("graphic");
+    expect(strategyFor("image/gif")).toBe("asis");
+    expect(strategyFor("image/svg+xml")).toBe("asis");
+    expect(strategyFor("application/pdf")).toBe("asis");
+    expect(worthIt(1000, 900)).toBe(true);
+    expect(worthIt(1000, 901)).toBe(false);
+    expect(fitWithin(4000, 3000, 2560)).toEqual({ width: 2560, height: 1920 });
+    expect(fitWithin(800, 600, 2560)).toEqual({ width: 800, height: 600 });
+  });
+  it("SSIM is 1 for identical images and drops for blurred text", async () => {
+    const { ssim } = await import("@/lib/files/ssim");
+    const w = 32, h = 32;
+    const sharp = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const v = (i % w) % 4 < 2 ? 0 : 255; // thin vertical "text" strokes
+      sharp.set([v, v, v, 255], i * 4);
+    }
+    expect(ssim(sharp, sharp, w, h)).toBeCloseTo(1, 5);
+    const flat = new Uint8ClampedArray(w * h * 4).fill(128);
+    for (let i = 3; i < flat.length; i += 4) flat[i] = 255;
+    expect(ssim(sharp, flat, w, h)).toBeLessThan(0.5);
+  });
+  it("object keys are server-chosen and namespaced by uid and month", async () => {
+    const { objectKeys } = await import("@/lib/server/files");
+    const k = objectKeys("u1", "abc", "image/webp", true, new Date(Date.UTC(2026, 10, 29)));
+    expect(k).toEqual({ key: "u/u1/2026/11/abc.webp", thumbKey: "u/u1/2026/11/abc-thumb.webp" });
+    expect(objectKeys("u1", "abc", "application/pdf", false, new Date(Date.UTC(2026, 0, 2))).key).toBe("u/u1/2026/01/abc.pdf");
+  });
+  it("only allows the listed file types, 25 MB max", async () => {
+    const { FileUploadInput, fileKindOf } = await import("@personalhub/shared");
+    const base = { itemId: "i1", name: "a", bytes: 10, originalBytes: 10, sha256: "a".repeat(64) };
+    expect(FileUploadInput.safeParse({ ...base, mime: "application/pdf" }).success).toBe(true);
+    expect(FileUploadInput.safeParse({ ...base, mime: "application/x-msdownload" }).success).toBe(false);
+    expect(FileUploadInput.safeParse({ ...base, mime: "image/png", bytes: 26 * 1024 * 1024 }).success).toBe(false);
+    expect(fileKindOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("document");
+    expect(fileKindOf("text/markdown")).toBe("document");
+  });
+});

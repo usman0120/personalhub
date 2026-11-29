@@ -151,3 +151,17 @@ session; every other ID-token route needs a live session (`sid` claim), or it ge
 Step-up guarded: `POST /api/tokens`, `PUT /api/settings/ai-key`, `POST /api/data/delete-all`
 (without 2FA: sign-in < 5 min), export (client calls `stepup` with `purpose: "export"`).
 Auth routes use their own rate-limit buckets (`auth` 20/min, `mfa` 10/min).
+
+## v1.1 files (§3, ADR-010)
+
+| Route | Auth | In → Out |
+|---|---|---|
+| `POST /api/files/upload-url` | session or capture token (`files:upload`) | `{ itemId, name, mime, bytes, originalBytes, sha256, width?, height?, thumbBytes? }` → `{ fileId, url, thumbUrl, elsewhere }` or `{ fileId, duplicate: true }` |
+| `POST /api/files/complete` | same | `{ fileId }` → `{ fileId, linked, bytes }` (HEAD-verified; links `items.attachments`) |
+| `GET /api/files/{id}?variant=thumb\|full` | session | → `{ url, expiresIn: 600 }` |
+| `DELETE /api/files/{id}` | session | deletes objects and metadata, unlinks from the item |
+| `POST /api/files/purge-item` | session | `{ itemId }` → `{ deleted }` (called when an item is purged) |
+| `GET /api/files/usage` | session | → `{ driver, configured, files, bytes, savedBytes, limitBytes }` |
+| `POST /api/storage/test` | session | → `{ ok, steps: { upload, read, delete } }` (1 KB round trip) |
+
+Allowed types: images, PDF, text/Markdown/CSV, Office, ZIP; 25 MB each, 20 per item.

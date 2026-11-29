@@ -22,19 +22,28 @@ test("health endpoint", async ({ request }) => {
 test("quick add → inbox triage with keyboard", async ({ page }) => {
   await signIn(page);
   const box = page.getByRole("textbox", { name: "Quick capture" });
-  await box.fill(`Remember e2e note ${Date.now()} #e2e`);
+  const stamp = Date.now();
+  await box.fill(`Remember e2e note ${stamp} #e2e`);
   await box.press("Enter");
+  await expect(page.getByText("Note saved to Inbox").first()).toBeVisible();
   await box.fill("todo: e2e task tomorrow !1");
   await box.press("Enter");
-  await page.goto("/inbox");
+  await expect(page.getByText("Task saved").first()).toBeVisible();
+  // In-app navigation: a full reload could drop a not-yet-sent write (memory cache in test browsers).
+  const nav = test.info().project.name === "mobile" ? page.getByRole("navigation", { name: "Mobile" }) : page.getByRole("navigation", { name: "Main" });
+  await nav.locator('a[href="/inbox"]').click();
+  await expect(page.getByText(/to triage/).first()).toBeVisible({ timeout: 20_000 }); // dev may compile first
   if (test.info().project.name === "mobile") {
     // Mobile inbox is a one-at-a-time card stack: the active item's title is an editable field.
     await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(/Remember e2e note/);
   } else {
-    await expect(page.getByText(/Remember e2e note/).first()).toBeVisible();
+    await expect(page.getByText(`Remember e2e note ${stamp}`).first()).toBeVisible();
   }
-  await page.keyboard.press("k");
-  await expect(page.getByText("Item kept").or(page.getByText("Accepted and kept"))).toBeVisible();
+  // Right after a client-side navigation the shortcut can land before the page settles; retry briefly.
+  await expect(async () => {
+    await page.keyboard.press("k");
+    await expect(page.getByText("Item kept").or(page.getByText("Accepted and kept")).first()).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 10_000 });
   await page.goto("/tasks");
   await expect(page.getByText("e2e task").first()).toBeVisible();
 });

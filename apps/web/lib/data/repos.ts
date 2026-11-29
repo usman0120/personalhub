@@ -8,6 +8,7 @@ import {
   type Project, type Rule, type Settings, type Tag, type Task,
 } from "@personalhub/shared";
 import { firestore } from "@/lib/firebase/client";
+import { api } from "@/lib/api/client";
 import { CollectionStore, toFs } from "./store";
 
 export type TagDoc = Tag & { id: string; updatedAt: number };
@@ -68,6 +69,11 @@ export async function purge(name: SyncName, id: string) {
   stores[name].localRemove(id);
   await deleteDoc(ref(name, id));
   if (item?.image?.blobId) await deleteDoc(ref("blobs", item.image.blobId)).catch(() => {});
+  // R2 objects of a purged item (§3.2): trash keeps them, purge deletes them. Asked of the server
+  // for every purged item (it knows the files even if this device's copy of the item is stale).
+  if (name === "items") {
+    await api("/api/files/purge-item", { body: { itemId: id } }).catch(() => {});
+  }
 }
 
 // ---------- items ----------

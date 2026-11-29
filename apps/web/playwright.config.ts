@@ -12,11 +12,13 @@ export default defineConfig({
   workers: 2,
   use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /security\.spec/ },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /security\.spec/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /security\.spec|files\.spec/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /security\.spec|files\.spec/ },
+    // Shares the inbox and counts files, so it runs alone (desktop) after the parallel projects.
+    { name: "files", use: { ...devices["Desktop Chrome"] }, testMatch: /files\.spec/, dependencies: ["desktop", "mobile"] },
     // 2FA enrolment and "sign out everywhere" revoke every session of the shared test owner, so this
-    // spec runs alone after the others.
-    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["desktop", "mobile"] },
+    // spec runs last.
+    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["files"] },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

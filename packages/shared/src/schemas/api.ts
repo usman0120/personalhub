@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_PROVIDER_TYPES, AI_TASKS, LIMITS, TOKEN_SCOPES } from "../constants";
+import { AI_PROVIDER_TYPES, AI_TASKS, FILE_LIMITS, FILE_MIME_ALLOW, LIMITS, TOKEN_SCOPES } from "../constants";
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED", "FORBIDDEN", "INVALID_INPUT", "NOT_FOUND", "RATE_LIMITED",
@@ -119,3 +119,18 @@ export const SessionInfoSchema = z.object({
   lastSeenAt: z.number(),
 });
 export type SessionInfo = z.infer<typeof SessionInfoSchema>;
+
+// v1.1 files (section 3)
+export const FileUploadInput = z.object({
+  itemId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  name: z.string().min(1).max(200),
+  mime: z.enum(FILE_MIME_ALLOW),
+  bytes: z.number().int().positive().max(FILE_LIMITS.maxBytes),
+  originalBytes: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  width: z.number().int().positive().max(20000).optional(),
+  height: z.number().int().positive().max(20000).optional(),
+  /** Size of the 480 px WebP thumbnail the client will also upload (images only). */
+  thumbBytes: z.number().int().positive().max(2 * 1024 * 1024).optional(),
+});
+export const FileCompleteInput = z.object({ fileId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) });

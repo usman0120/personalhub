@@ -88,7 +88,7 @@ export function SecurityBanner() {
   if (!security || security.enabled) return null;
   if (security.reenrolRequired) {
     return (
-      <div role="alert" className="flex items-center justify-center gap-2 border-b bg-destructive/10 px-4 py-1.5 text-xs">
+      <div role="alert" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-b bg-destructive/10 px-4 py-1.5 text-center text-xs">
         <ShieldAlert className="size-3.5 text-destructive" /> A recovery code was used, so 2FA is off.
         <Link href="/settings/security" className="font-medium underline underline-offset-2">Set it up again</Link>
       </div>
@@ -96,7 +96,7 @@ export function SecurityBanner() {
   }
   if (dismissed) return null;
   return (
-    <div role="status" className="flex items-center justify-center gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground">
+    <div role="status" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 border-b px-4 py-1.5 text-center text-xs text-muted-foreground">
       <ShieldCheck className="size-3.5" /> Protect your hub with an authenticator app.
       <Link href="/settings/security" className="font-medium text-foreground underline underline-offset-2">Turn on 2FA</Link>
       <button

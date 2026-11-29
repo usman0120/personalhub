@@ -19,6 +19,7 @@ import { ItemIcon, ItemMenu, KIND_LABEL, PlatformBadge } from "./bits";
 import { Markdown, TagInput } from "./inputs";
 import { SuggestionChips } from "./Suggestions";
 import { BlobImage } from "./BlobImage";
+import { Attachments } from "./Attachments";
 
 /** Debounced autosave for a text field (800 ms). */
 function useAutosave(item: Item | undefined, field: "note" | "title", delay = 800) {
@@ -274,7 +275,7 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
 
         {item.kind === "image" ? (
           <section className="space-y-2">
-            {item.image?.blobId || item.image?.storageKey ? <BlobImage image={item.image} /> : <p className="text-[13px] text-muted-foreground">Original stays in your gallery.</p>}
+            {item.image?.blobId || item.image?.storageKey || item.image?.fileId ? <BlobImage image={item.image} /> : <p className="text-[13px] text-muted-foreground">Original stays in your gallery.</p>}
             {item.image?.ocrText ? (
               <div className="rounded-lg border p-3">
                 <div className="mb-1 flex items-center justify-between">
@@ -286,6 +287,8 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
             ) : null}
           </section>
         ) : null}
+
+        <Attachments item={item} />
 
         <section>
           <div className="mb-1.5 flex items-center justify-between">

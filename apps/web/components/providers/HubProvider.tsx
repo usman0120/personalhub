@@ -28,6 +28,16 @@ interface HubContext {
 const Ctx = createContext<HubContext | null>(null);
 const OWNER_OK_KEY = "ph-owner-ok";
 
+/** Maps an /api/me failure to the message shown on sign-in, or null when offline (keep going). */
+export function ownerRejection(e: unknown, emailVerified: boolean): string | null {
+  if (e instanceof ClientApiError && e.code === "NETWORK") return null;
+  if (e instanceof ClientApiError && (e.code === "FORBIDDEN" || e.code === "UNAUTHENTICATED")) {
+    if (!emailVerified) return "Verify your email address first, then sign in again.";
+    return e.code === "FORBIDDEN" ? "This PersonalHub belongs to someone else." : "Your session could not be verified. Sign in again.";
+  }
+  return `Could not verify your account: ${(e as Error).message}`;
+}
+
 async function seedUser(user: User) {
   const db = firestore();
   const userRef = doc(db, "users", user.uid);
@@ -84,39 +94,39 @@ export function HubProvider({ children }: { children: ReactNode }) {
         setStatus((s) => (s === "rejected" ? s : "signedOut"));
         return;
       }
-      // Owner check (server allow-list). Offline: trust a previous successful check for this uid.
-      try {
-        await api("/api/me");
-        localStorage.setItem(OWNER_OK_KEY, u.uid);
-      } catch (e) {
-        const offline = e instanceof ClientApiError && e.code === "NETWORK";
-        if (!(offline && localStorage.getItem(OWNER_OK_KEY) === u.uid)) {
-          if (e instanceof ClientApiError && (e.code === "FORBIDDEN" || e.code === "UNAUTHENTICATED")) {
-            setRejected(
-              !u.emailVerified
-                ? "Verify your email address first, then sign in again."
-                : e.code === "FORBIDDEN"
-                  ? "This PersonalHub belongs to someone else."
-                  : "Your session could not be verified. Sign in again.",
-            );
-            setStatus("rejected");
-            await signOut(auth);
-            return;
-          }
-          if (!offline) {
-            setRejected(`Could not verify your account: ${(e as Error).message}`);
-            setStatus("rejected");
-            await signOut(auth);
-            return;
-          }
-        }
+      // Owner check (server allow-list). A previous successful check for this uid lets the app render
+      // straight from the Firestore cache while /api/me (a cold start) runs in the background (§8.1).
+      const reject = async (message: string) => {
+        stop();
+        localStorage.removeItem(OWNER_OK_KEY);
+        setRejected(message);
+        setStatus("rejected");
+        await signOut(auth);
+      };
+      const check = api("/api/me").then(
+        () => {
+          localStorage.setItem(OWNER_OK_KEY, u.uid);
+          return null;
+        },
+        (e: unknown) => ownerRejection(e, u.emailVerified),
+      );
+      const trusted = localStorage.getItem(OWNER_OK_KEY) === u.uid;
+      if (trusted) {
+        void check.then((msg) => {
+          if (msg) void reject(msg);
+        });
+      } else {
+        const msg = await check;
+        if (msg) return reject(msg);
       }
       setUid(u.uid);
       setUser(u);
-      try {
-        await seedUser(u);
-      } catch {
-        /* offline first run: seeding retried next time */
+      if (!trusted) {
+        try {
+          await seedUser(u);
+        } catch {
+          /* offline first run: seeding retried next time */
+        }
       }
       const db = firestore();
       cleanup.push(

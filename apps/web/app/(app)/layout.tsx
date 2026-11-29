@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useHub } from "@/components/providers/HubProvider";
 import { UiProvider } from "@/components/shell/UiProvider";
 import { BottomNav, Sidebar, TopBar } from "@/components/shell/Nav";
-import { CommandPalette } from "@/components/shell/CommandPalette";
+import dynamic from "next/dynamic";
 import { ItemDrawer, OfflineBanner } from "@/components/shell/Overlays";
 import { QuickCaptureDialog } from "@/components/capture/QuickCapture";
 import { SearchProvider } from "@/lib/search";
-import { Spinner } from "@/components/ui/primitives";
+import { ListSkeleton } from "@/components/ui/states";
+
+// Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
+const CommandPalette = dynamic(() => import("@/components/shell/CommandPalette").then((m) => m.CommandPalette), { ssr: false });
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { status } = useHub();
@@ -20,8 +23,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (status !== "ready") {
     return (
-      <div className="flex h-dvh items-center justify-center" aria-busy="true">
-        <Spinner className="size-5" />
+      // Static shell skeleton (no data hooks) so the frame paints before auth and the cache resolve.
+      <div className="flex min-h-dvh" aria-busy="true">
+        <div className="hidden h-dvh w-56 shrink-0 border-r bg-sidebar lg:block" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="h-12 border-b" />
+          <ListSkeleton rows={8} />
+        </div>
       </div>
     );
   }

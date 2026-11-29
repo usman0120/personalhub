@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Merge, Pencil, Plus, Trash2 } from "lucide-react";
 import { AREA_COLORS, slugify, type Area } from "@personalhub/shared";
-import { TimezonePicker } from "./TimezonePicker";
+import dynamic from "next/dynamic";
 import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { useTags } from "@/lib/data/hooks";
 import { addTagToItems, deleteTag, renameTag, updateSettings } from "@/lib/data/repos";
@@ -36,6 +36,12 @@ export function SettingRow({ title, description, children, control }: { title: s
     </Root>
   );
 }
+
+// cmdk + the timezone list load only when Settings › General is opened (§8.1).
+const TimezonePicker = dynamic(() => import("./TimezonePicker").then((m) => m.TimezonePicker), {
+  ssr: false,
+  loading: () => <div className="h-9 w-56 rounded-md border bg-muted/40" />,
+});
 
 const save = (patch: Record<string, unknown>) => updateSettings(patch).catch(toastError);
 

@@ -60,3 +60,29 @@ for (const path of ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ") + " " + (n.any[0]?.message ?? "")).join(" | ")}`)).toEqual([]);
   });
 }
+
+test("warm load renders from cache without waiting for /api/me (§8.1)", async ({ page }) => {
+  await signIn(page);
+  // Second load: /api/me is held for 8 s, the shell and data must still appear well before that.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/me", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const started = Date.now();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Quick capture" })).toBeVisible({ timeout: 5_000 });
+  expect(Date.now() - started).toBeLessThan(5_000);
+  release();
+});
+
+test("background owner check failure signs out", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ ok: false, error: { code: "FORBIDDEN", message: "Not the owner" } }) }),
+  );
+  await page.reload();
+  await expect(page).toHaveURL(/\/signin/, { timeout: 15_000 });
+  await expect(page.getByText("belongs to someone else")).toBeVisible();
+});

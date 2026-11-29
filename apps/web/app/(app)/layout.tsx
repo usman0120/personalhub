@@ -20,7 +20,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { status } = useHub();
   const router = useRouter();
   useEffect(() => {
-    if (status === "signedOut" || status === "rejected" || status === "mfa") router.replace("/signin");
+    if (status === "signedOut" || status === "rejected" || status === "mfa") {
+      // Come back here after signing in (e.g. /connect/extension opened by the extension).
+      const here = window.location.pathname + window.location.search;
+      try {
+        if (here !== "/") sessionStorage.setItem("ph-next", here);
+      } catch {
+        /* storage blocked */
+      }
+      router.replace("/signin");
+    }
   }, [status, router]);
 
   if (status !== "ready") {

@@ -21,6 +21,9 @@ export const ACCOUNT_STATUSES = ["active", "dormant", "to-close", "closed"] as c
 export const IDEA_STAGES = ["someday", "exploring", "promoted", "dropped"] as const;
 export const TOKEN_SCOPES = ["capture", "read:taxonomy", "files:upload"] as const;
 
+/** v1.1 §5: stable Chrome extension id (derived from manifest.json "key"; same in every profile). */
+export const EXTENSION_ID = "pcfgdghoaonkbngfkonlgemmjcjonekn";
+
 /** v1.1 §3 attachments: allowed types (executables refused), 25 MB each, 20 per item, 10 GB free tier. */
 export const FILE_MIME_ALLOW = [
   "image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/heic", "image/heif", "image/avif",

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { signOut } from "firebase/auth";
 import { CheckCircle2, Copy, Download, Plus, Smartphone, Trash2, XCircle } from "lucide-react";
-import { FILE_LIMITS, type CaptureTokenInfo } from "@personalhub/shared";
+import { EXTENSION_ID, FILE_LIMITS, type CaptureTokenInfo } from "@personalhub/shared";
 import { formatBytes } from "@/lib/files/upload";
 import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { purge, stores, updateSettings } from "@/lib/data/repos";
@@ -35,6 +35,10 @@ export function CaptureSection() {
   const [created, setCreated] = useState<string | null>(null);
   const [standalone, setStandalone] = useState<boolean | null>(null);
   const [swOk, setSwOk] = useState<boolean | null>(null);
+  const [extVersion, setExtVersion] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/extension/version.json").then((r) => (r.ok ? r.json() : null)).then((v) => setExtVersion(v?.version ?? null), () => {});
+  }, []);
 
   const load = useCallback(() => {
     api<CaptureTokenInfo[]>("/api/tokens").then(setTokens).catch((e) => { toast.error(errorMessage(e)); setTokens([]); });
@@ -43,7 +47,7 @@ export function CaptureSection() {
 
   const create = async () => {
     try {
-      const r = await api<{ token: string }>("/api/tokens", { body: { name, scopes: [scopes.capture && "capture", scopes.taxonomy && "read:taxonomy"].filter(Boolean) } });
+      const r = await api<{ token: string }>("/api/tokens", { body: { name, scopes: [scopes.capture && "capture", scopes.taxonomy && "read:taxonomy", scopes.capture && "files:upload"].filter(Boolean) } });
       setCreated(r.token);
       setNewOpen(false);
       load();
@@ -70,13 +74,16 @@ export function CaptureSection() {
     <>
       <SectionTitle title="Capture" description="Save from Chrome, Android and other tools." />
       <section className="space-y-2">
-        <h3 className="text-[13.5px] font-semibold">Chrome extension</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[13.5px] font-semibold">Chrome / Edge extension{extVersion ? <span className="ml-1.5 font-normal text-muted-foreground">v{extVersion}</span> : null}</h3>
+          <a href="/extension/personalhub-extension.zip" download><Button size="sm" variant="primary"><Download /> Download extension</Button></a>
+        </div>
         <ol className="list-decimal space-y-1 pl-5 text-[13px] text-muted-foreground">
-          <li>Build it: <code className="rounded bg-muted px-1">HUB_ORIGIN={origin} npm run build:ext</code></li>
-          <li>Open <code className="rounded bg-muted px-1">chrome://extensions</code>, enable Developer mode, click <b>Load unpacked</b> and pick <code className="rounded bg-muted px-1">apps/extension/dist</code>.</li>
-          <li>Create a capture token below and paste it in the extension&apos;s Options with hub URL <code className="rounded bg-muted px-1">{origin}</code>.</li>
-          <li>Shortcuts: <b>Alt+Shift+S</b> quick save, <b>Alt+Shift+P</b> open popup.</li>
+          <li>Unzip the download into a folder you&apos;ll keep (e.g. Documents\PersonalHub-extension).</li>
+          <li>Open <code className="rounded bg-muted px-1">chrome://extensions</code> (or <code className="rounded bg-muted px-1">edge://extensions</code>), turn on <b>Developer mode</b>, click <b>Load unpacked</b> and pick that folder.</li>
+          <li>Click the extension&apos;s icon → <b>Connect</b> → <b>Allow</b>. No token to copy. Repeat per browser profile.</li>
         </ol>
+        <p className="text-[12px] text-muted-foreground">Same extension ID in every profile ({EXTENSION_ID}). Shortcuts: <b>Alt+Shift+S</b> quick save, <b>Alt+Shift+P</b> open popup. To update, download again, replace the folder and press reload on the extensions page.</p>
       </section>
 
       <div className="mt-6 mb-2 flex items-center justify-between">

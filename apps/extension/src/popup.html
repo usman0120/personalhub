@@ -12,6 +12,7 @@
         <span class="name">Save to Hub</span>
         <button class="icon" id="more" aria-label="More actions" aria-haspopup="menu">⋯</button>
         <div class="menu" id="menu" role="menu" hidden>
+          <button role="menuitem" id="shot">Screenshot (visible area or a region)</button>
           <button role="menuitem" id="saveAll">Save all tabs in window</button>
           <button role="menuitem" id="openHub">Open PersonalHub</button>
           <button role="menuitem" id="openOptions">Options</button>
@@ -40,6 +41,19 @@
         <div class="hint" id="doneSub"></div>
         <div class="row"><a href="#" id="openItem">Open in hub</a><span class="hint" id="undoSep">·</span><a href="#" id="undo">Undo</a></div>
       </div>
+      <section class="shot" id="shotView" hidden aria-label="Screenshot">
+        <div class="hint">Drag to select a region, or save the whole visible area.</div>
+        <div class="stage" id="stage"><img id="shotImg" alt="Screenshot of the current tab" /><div class="sel" id="sel" hidden></div></div>
+        <div class="row" style="justify-content: flex-end; gap: 6px">
+          <button class="btn" id="shotCancel">Cancel</button>
+          <button class="btn" id="shotFull">Save whole</button>
+          <button class="btn primary" id="shotArea" disabled>Save region</button>
+        </div>
+      </section>
+      <section class="recent" id="recent" hidden aria-label="Recent saves">
+        <div class="hint">Recent</div>
+        <ul id="recentList"></ul>
+      </section>
       <footer id="footer">
         <span class="hint" id="queue"></span>
         <span style="flex: 1"></span>

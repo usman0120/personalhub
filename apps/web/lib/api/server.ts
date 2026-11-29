@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { NextResponse, type NextRequest } from "next/server";
 import type { z } from "zod";
-import type { ErrorCode } from "@personalhub/shared";
+import { EXTENSION_ID, type ErrorCode } from "@personalhub/shared";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { requireSession, type SessionDoc } from "@/lib/server/security";
 
@@ -117,7 +117,8 @@ function corsHeaders(req: Request): Record<string, string> {
   if (!origin) return {};
   const allowed = [
     process.env.APP_ORIGIN,
-    ...(process.env.EXTENSION_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean).map((id) => `chrome-extension://${id}`),
+    // The released extension's id is fixed (manifest key); EXTENSION_IDS adds others (dev builds).
+    ...[EXTENSION_ID, ...(process.env.EXTENSION_IDS ?? "").split(",")].map((id) => id.trim()).filter(Boolean).map((id) => `chrome-extension://${id}`),
   ].filter(Boolean);
   if (!allowed.includes(origin)) return {};
   return {

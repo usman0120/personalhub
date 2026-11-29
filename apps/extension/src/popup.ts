@@ -1,5 +1,9 @@
 import { cleanTags, type CaptureInput } from "@personalhub/shared";
-import { ApiError, captureOrQueue, flushQueue, getSettings, isRestricted, queueSize, readPage, suggest, taxonomy, undoCapture } from "./lib/api";
+import { prepareFile } from "@personalhub/shared/files";
+import {
+  ApiError, captureOrQueue, connectUrl, flushQueue, getSettings, isRestricted, queueSize, readPage, recentSaves, suggest, taxonomy, undoCapture,
+  uploadFile,
+} from "./lib/api";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const els = {
@@ -60,11 +64,23 @@ async function init() {
     els.favicon.hidden = false;
   }
   if (!settings.token) {
-    say("Add your capture token in Options to start saving.", "warn");
-    els.save.textContent = "Open Options";
-    els.save.onclick = () => chrome.runtime.openOptionsPage();
+    say("Connect this browser to your hub (one click, no copy-paste).", "warn");
+    els.save.textContent = "Connect";
+    els.save.onclick = () => void chrome.tabs.create({ url: connectUrl(hubUrl) }).then(() => window.close());
     return;
   }
+  // "Save with note…" from the context menu prefills the form.
+  const { pending } = (await chrome.storage.session.get("pending")) as { pending?: { url?: string; title?: string } };
+  if (pending) {
+    await chrome.storage.session.remove("pending");
+    if (pending.url) {
+      tab = { ...(tab ?? ({} as chrome.tabs.Tab)), url: pending.url, title: pending.title || pending.url };
+      els.title.value = pending.title || pending.url;
+      els.url.textContent = pending.url;
+    }
+    setTimeout(() => els.note.focus(), 50);
+  }
+  void renderRecent();
   if (tab?.id) page = await readPage(tab.id, tab.url);
   if (page.selection) {
     els.selection.textContent = page.selection;
@@ -80,8 +96,107 @@ async function init() {
   } catch (e) {
     say(e instanceof ApiError && e.offline ? "Offline — saves will be queued." : (e as Error).message, "warn");
   }
-  els.title.focus();
-  els.title.select();
+  if (!pending) {
+    els.title.focus();
+    els.title.select();
+  }
+}
+
+async function renderRecent() {
+  const list = await recentSaves();
+  $("recent").hidden = !list.length;
+  $("recentList").replaceChildren(
+    ...list.map((r) => {
+      const li = document.createElement("li");
+      const a = Object.assign(document.createElement("a"), { href: "#", textContent: r.title, title: r.url ?? r.title });
+      a.onclick = (e) => {
+        e.preventDefault();
+        void chrome.tabs.create({ url: `${hubUrl}/item/${r.itemId}` });
+      };
+      li.append(a);
+      return li;
+    }),
+  );
+}
+
+// ---------- screenshot (visible tab or a region) → compressed → R2 (§5.3) ----------
+let shot: { dataUrl: string; rect: { x: number; y: number; w: number; h: number } | null } | null = null;
+
+async function startScreenshot() {
+  els.menu.hidden = true;
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab(tab?.windowId ?? chrome.windows.WINDOW_ID_CURRENT, { format: "png" });
+    shot = { dataUrl, rect: null };
+    ($("shotImg") as HTMLImageElement).src = dataUrl;
+    els.form.hidden = true;
+    els.footer.hidden = true;
+    $("recent").hidden = true;
+    $("shotView").hidden = false;
+  } catch (e) {
+    say(`Can't capture this tab: ${(e as Error).message}`, "err");
+  }
+}
+
+function wireCrop() {
+  const stage = $("stage");
+  const sel = $("sel");
+  let origin: { x: number; y: number } | null = null;
+  const pos = (e: PointerEvent) => {
+    const r = stage.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(e.clientX - r.left, r.width)), y: Math.max(0, Math.min(e.clientY - r.top, r.height)) };
+  };
+  stage.onpointerdown = (e) => {
+    origin = pos(e);
+    stage.setPointerCapture(e.pointerId);
+  };
+  stage.onpointermove = (e) => {
+    if (!origin || !shot) return;
+    const p = pos(e);
+    const rect = { x: Math.min(origin.x, p.x), y: Math.min(origin.y, p.y), w: Math.abs(p.x - origin.x), h: Math.abs(p.y - origin.y) };
+    shot.rect = rect;
+    Object.assign(sel.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
+    sel.hidden = false;
+    ($("shotArea") as HTMLButtonElement).disabled = rect.w < 8 || rect.h < 8;
+  };
+  stage.onpointerup = () => (origin = null);
+}
+
+async function shotBlob(region: boolean): Promise<Blob> {
+  const img = $("shotImg") as HTMLImageElement;
+  const full = await (await fetch(shot!.dataUrl)).blob();
+  if (!region || !shot?.rect) return full;
+  const scale = img.naturalWidth / img.clientWidth;
+  const r = shot.rect;
+  const bmp = await createImageBitmap(full, Math.round(r.x * scale), Math.round(r.y * scale), Math.round(r.w * scale), Math.round(r.h * scale));
+  const c = new OffscreenCanvas(bmp.width, bmp.height);
+  c.getContext("2d")!.drawImage(bmp, 0, 0);
+  return c.convertToBlob({ type: "image/png" });
+}
+
+async function saveScreenshot(region: boolean) {
+  if (!shot) return;
+  for (const id of ["shotFull", "shotArea", "shotCancel"]) ($(id) as HTMLButtonElement).disabled = true;
+  const status = $("shotView").querySelector(".hint")!;
+  try {
+    status.textContent = "Compressing…";
+    const blob = await shotBlob(region);
+    const prepared = await prepareFile(new File([blob], `screenshot-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`, { type: "image/png" }));
+    status.textContent = "Saving…";
+    const pageUrl = tab?.url && /^https?:/.test(tab.url) ? tab.url : undefined;
+    const r = await captureOrQueue({
+      source: "extension", kind: "note", title: `Screenshot · ${tab?.title ?? "page"}`.slice(0, 300),
+      ...(pageUrl ? { text: `Screenshot of ${pageUrl}` } : { text: "Screenshot" }), note: els.note.value.trim() || undefined,
+    });
+    if (!r.result) throw new Error("You're offline; screenshots aren't queued.");
+    const up = await uploadFile(r.result.itemId, prepared);
+    const saved = up.originalBytes - up.bytes;
+    status.textContent = `Saved ✓${saved > 0 ? ` · ${Math.round((saved / up.originalBytes) * 100)}% smaller` : ""}`;
+    setTimeout(() => window.close(), 1800);
+  } catch (e) {
+    const scope = e instanceof ApiError && e.code === "FORBIDDEN" ? " Reconnect the extension to allow file uploads." : "";
+    status.textContent = `${(e as Error).message}${scope}`;
+    for (const id of ["shotFull", "shotCancel"]) ($(id) as HTMLButtonElement).disabled = false;
+  }
 }
 
 async function save() {
@@ -180,6 +295,17 @@ document.addEventListener("keydown", (e) => {
 });
 els.more.onclick = () => (els.menu.hidden = !els.menu.hidden);
 $("saveAll").onclick = () => void saveAllTabs();
+$("shot").onclick = () => void startScreenshot();
+$("shotFull").onclick = () => void saveScreenshot(false);
+$("shotArea").onclick = () => void saveScreenshot(true);
+$("shotCancel").onclick = () => {
+  shot = null;
+  $("shotView").hidden = true;
+  els.form.hidden = false;
+  els.footer.hidden = false;
+  void renderRecent();
+};
+wireCrop();
 $("openHub").onclick = () => void chrome.tabs.create({ url: hubUrl });
 $("openOptions").onclick = () => chrome.runtime.openOptionsPage();
 

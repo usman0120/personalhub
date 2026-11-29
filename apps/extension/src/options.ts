@@ -1,4 +1,4 @@
-import { getSettings, saveSettings, taxonomy, validHubUrl } from "./lib/api";
+import { connectUrl, getSettings, saveSettings, taxonomy, validHubUrl } from "./lib/api";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hubUrl = $<HTMLInputElement>("hubUrl");
@@ -31,6 +31,7 @@ async function init() {
   hubUrl.value = s.hubUrl;
   token.value = s.token;
   autoAi.checked = s.autoAi;
+  $("connected").textContent = s.token ? `Connected${s.tokenName ? ` as “${s.tokenName}”` : ""}.` : "Not connected.";
   if (s.token) await loadAreas(s.defaultAreaId);
 }
 
@@ -48,6 +49,11 @@ $("test").addEventListener("click", async () => {
   await saveSettings({ hubUrl: hubUrl.value.trim().replace(/\/$/, ""), token: token.value.trim() });
   say("Testing…");
   if (await loadAreas(area.value || null)) say("Connected ✓", "ok");
+});
+
+$("connect").addEventListener("click", () => void chrome.tabs.create({ url: connectUrl(hubUrl.value.trim() || "") }));
+chrome.storage.onChanged.addListener((c) => {
+  if (c.token) void init();
 });
 
 void init();

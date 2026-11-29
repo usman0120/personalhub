@@ -26,6 +26,7 @@
     "format": "prettier --write .",
     "build": "npm run build -w apps/web && npm run build -w apps/extension",
     "render-rules": "node scripts/render-rules.mjs",
+    "release:ext": "npm run release -w @personalhub/extension",
     "deploy:rules": "node scripts/render-rules.mjs && firebase deploy --only firestore:rules,firestore:indexes --config firebase/firebase.json"
   },
   "devDependencies": {

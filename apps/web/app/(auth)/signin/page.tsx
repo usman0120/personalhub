@@ -28,7 +28,16 @@ export default function SignInPage() {
   const [msg, setMsg] = useState<{ type: "error" | "info"; text: string } | null>(null);
 
   useEffect(() => {
-    if (status === "ready") router.replace("/");
+    if (status !== "ready") return;
+    let next = "/";
+    try {
+      const n = sessionStorage.getItem("ph-next");
+      sessionStorage.removeItem("ph-next");
+      if (n && n.startsWith("/") && !n.startsWith("//")) next = n; // same-origin paths only
+    } catch {
+      /* storage blocked */
+    }
+    router.replace(next);
   }, [status, router]);
   useEffect(() => {
     if (rejectedMessage) setMsg({ type: "error", text: rejectedMessage });

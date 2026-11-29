@@ -7,6 +7,8 @@ export interface ExtSettings {
   token: string;
   defaultAreaId: string | null;
   autoAi: boolean;
+  /** Name given to this browser's token on the connect page. */
+  tokenName?: string;
 }
 export interface Taxonomy {
   areas: Area[];
@@ -16,10 +18,15 @@ export interface Taxonomy {
 }
 type Queued = { id: string; input: CaptureInput; attempts: number; queuedAt: number };
 
+/** Hub this build is allowed to talk to (host_permissions / externally_connectable). */
+export const HUB_ORIGIN = __HUB_ORIGIN__;
 const DEFAULTS: ExtSettings = { hubUrl: __HUB_ORIGIN__, token: "", defaultAreaId: null, autoAi: false };
 
+/** One-click connect (§5.2): the hub page creates a scoped token and sends it back to us. */
+export const connectUrl = (hubUrl: string) => `${hubUrl.replace(/\/$/, "")}/connect/extension`;
+
 export async function getSettings(): Promise<ExtSettings> {
-  const s = await chrome.storage.local.get(["hubUrl", "token", "defaultAreaId", "autoAi"]);
+  const s = await chrome.storage.local.get(["hubUrl", "token", "defaultAreaId", "autoAi", "tokenName"]);
   return { ...DEFAULTS, ...(s as Partial<ExtSettings>) };
 }
 export const saveSettings = (s: Partial<ExtSettings>) => chrome.storage.local.set(s);
@@ -59,6 +66,32 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
 }
 
 export const capture = (input: CaptureInput) => call<CaptureOutput>("/api/capture", { body: input });
+
+// ---------- recent saves (§5.3) ----------
+export interface Recent { itemId: string; title: string; url?: string; at: number }
+export async function recordRecent(r: Recent) {
+  const list = ((await chrome.storage.local.get("recent")).recent as Recent[] | undefined) ?? [];
+  await chrome.storage.local.set({ recent: [r, ...list.filter((x) => x.itemId !== r.itemId)].slice(0, 5) });
+}
+export const recentSaves = async () => ((await chrome.storage.local.get("recent")).recent as Recent[] | undefined) ?? [];
+
+// ---------- screenshots → R2 (§5.3, needs the files:upload scope) ----------
+interface Prepared { blob: Blob; mime: string; name: string; width?: number; height?: number; thumb?: Blob; originalBytes: number; sha256: string }
+export async function uploadFile(itemId: string, p: Prepared): Promise<{ fileId: string; bytes: number; originalBytes: number }> {
+  const start = await call<{ fileId: string; duplicate?: boolean; url?: string; thumbUrl?: string | null }>("/api/files/upload-url", {
+    body: {
+      itemId, name: p.name, mime: p.mime, bytes: p.blob.size, originalBytes: p.originalBytes, sha256: p.sha256,
+      ...(p.width ? { width: p.width, height: p.height } : {}), ...(p.thumb ? { thumbBytes: p.thumb.size } : {}),
+    },
+  });
+  if (!start.duplicate) {
+    const put = await fetch(start.url!, { method: "PUT", body: p.blob, headers: { "content-type": p.mime } });
+    if (!put.ok) throw new ApiError("UPSTREAM_ERROR", `Upload failed (${put.status})`);
+    if (start.thumbUrl && p.thumb) await fetch(start.thumbUrl, { method: "PUT", body: p.thumb, headers: { "content-type": "image/webp" } }).catch(() => {});
+    await call("/api/files/complete", { body: { fileId: start.fileId } });
+  }
+  return { fileId: start.fileId, bytes: p.blob.size, originalBytes: p.originalBytes };
+}
 export const suggest = (itemId: string) => call("/api/ai/suggest", { body: { itemId } });
 /** Moves a just-captured item to Trash (server allows this for 10 minutes after capture). */
 export const undoCapture = (itemId: string) => call(`/api/capture/${encodeURIComponent(itemId)}`, { method: "DELETE" });
@@ -114,7 +147,9 @@ export async function flushQueue(): Promise<number> {
 /** Capture with automatic queueing on network failure. */
 export async function captureOrQueue(input: CaptureInput): Promise<{ result?: CaptureOutput; queued?: boolean }> {
   try {
-    return { result: await capture(input) };
+    const result = await capture(input);
+    if (!result.duplicateOf) await recordRecent({ itemId: result.itemId, title: input.title || input.url || input.text?.slice(0, 80) || "Saved", url: input.url, at: Date.now() });
+    return { result };
   } catch (e) {
     if (e instanceof ApiError && e.offline) {
       await enqueue(input);

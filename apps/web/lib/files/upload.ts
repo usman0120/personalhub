@@ -4,7 +4,7 @@ import type { Item } from "@personalhub/shared";
 import { FILE_LIMITS, FILE_MIME_ALLOW } from "@personalhub/shared";
 import { api, ClientApiError } from "@/lib/api/client";
 import { stores, updateItem } from "@/lib/data/repos";
-import { prepareFile, type Prepared } from "./prepare";
+import { prepareFile, type Prepared } from "@personalhub/shared/files";
 
 let worker: Worker | null = null;
 let seq = 0;

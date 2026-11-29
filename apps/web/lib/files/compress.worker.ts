@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { prepareFile } from "./prepare";
+import { prepareFile } from "@personalhub/shared/files";
 
 /** Web Worker entry: { id, file, original } → { id, ok, prepared | error }. */
 self.onmessage = async (e: MessageEvent<{ id: number; file: File; original?: boolean }>) => {

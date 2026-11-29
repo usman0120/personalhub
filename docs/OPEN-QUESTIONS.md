@@ -8,7 +8,7 @@ Add questions/assumptions here while building.
   `r2` adapter is implemented and off by default)
 - Which free AI models are available on your keys today? (decides default taskModels — the UI lets you
   type any model id per task)
-- Chrome Web Store publishing (one-time developer fee — verify) or load-unpacked only?
+- ~~Chrome Web Store publishing or load-unpacked only?~~ v1.1: load unpacked from the hub's Download button with a stable ID; store listing prepared in `apps/extension/store/` for an optional Unlisted publish later.
 
 ## Assumptions made while building (v1)
 
@@ -53,3 +53,7 @@ Add questions/assumptions here while building.
     ticker); otherwise they go out with the daily 08:00 run. Revisit if late reminders hurt.
 24. **Timed due dates set a reminder at the due time** (§4.2 "set from the due date"); `!remind` with
     no time on a dated task means 09:00 that day.
+25. **Extension "AI status line after saving"** (§5.3) depends on Smart capture (§6.2) and lands with
+    step 7.
+26. **Extension screenshots** are saved as a note item ("Screenshot · <page title>") with the image as
+    an attachment, so an existing item for the same URL is never merged into.

@@ -167,3 +167,32 @@ needs).
    marks `unfurl.status = "failed"` so they can be bulk-deleted.
 6. After import and triage, delete the browser bookmarks you no longer need, keeping
    only a handful of daily-use links in the bookmarks bar.
+
+## v1.1 — install once, connect in one click (§5)
+
+- **Stable ID.** `manifest.json` carries a public `key`, so the extension ID is
+  `pcfgdghoaonkbngfkonlgemmjcjonekn` in every profile and on every machine. The private key lives
+  in `apps/extension/.keys/` (git-ignored) and is only needed for CRX/store packaging.
+- **One build.** `host_permissions` and `externally_connectable` point at the production hub.
+  `npm run dev:ext` (development mode) targets `http://localhost:3000`; `HUB_ORIGIN=… npm run build`
+  overrides it.
+- **Release.** `npm run release:ext` writes `apps/extension/release/personalhub-extension-<v>.zip`
+  and publishes `apps/web/public/extension/personalhub-extension.zip` plus `version.json`. Settings ›
+  Capture serves that file through **Download extension**, with three steps: unzip → Developer mode →
+  Load unpacked.
+- **Connect.** Popup or Options → **Connect** opens `/connect/extension` (2FA session required).
+  1. **Allow** creates a capture token with `capture`, `read:taxonomy` and `files:upload`, named
+     "Extension · <browser>". Creating it needs a fresh 2FA code (step-up).
+  2. The page passes the token to the extension with
+     `chrome.runtime.sendMessage(EXTENSION_ID, {type:"connect"})`.
+  3. The background script accepts messages only from the hub origin, stores the token and closes the
+     tab.
+  Each browser or profile then appears in Settings › Security › Connected apps, where it can be
+  revoked on its own.
+- **Additions:**
+  - "Save with note…" in the context menu, which prefills the popup and focuses the note.
+  - The last 5 saves in the popup.
+  - Screenshots of the visible tab or a dragged region. They are compressed in the popup (same
+    pipeline as the web app: `@personalhub/shared/files`), then sent as a note item with the image
+    attached in R2.
+- **Store (optional, later).** Listing and privacy text are in `apps/extension/store/`.

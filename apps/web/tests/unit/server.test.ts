@@ -212,7 +212,7 @@ describe("2FA primitives (v1.1 §2)", () => {
 
 describe("files: compression decisions and keys (v1.1 §3)", () => {
   it("picks a strategy per type and keeps originals unless ≥10% smaller", async () => {
-    const { strategyFor, worthIt, fitWithin } = await import("@/lib/files/ssim");
+    const { strategyFor, worthIt, fitWithin } = await import("@personalhub/shared/files");
     expect(strategyFor("image/jpeg")).toBe("photo");
     expect(strategyFor("image/png")).toBe("graphic");
     expect(strategyFor("image/gif")).toBe("asis");
@@ -224,7 +224,7 @@ describe("files: compression decisions and keys (v1.1 §3)", () => {
     expect(fitWithin(800, 600, 2560)).toEqual({ width: 800, height: 600 });
   });
   it("SSIM is 1 for identical images and drops for blurred text", async () => {
-    const { ssim } = await import("@/lib/files/ssim");
+    const { ssim } = await import("@personalhub/shared/files");
     const w = 32, h = 32;
     const sharp = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < w * h; i++) {
@@ -250,5 +250,18 @@ describe("files: compression decisions and keys (v1.1 §3)", () => {
     expect(FileUploadInput.safeParse({ ...base, mime: "image/png", bytes: 26 * 1024 * 1024 }).success).toBe(false);
     expect(fileKindOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("document");
     expect(fileKindOf("text/markdown")).toBe("document");
+  });
+});
+
+describe("extension (v1.1 §5)", () => {
+  it("the fixed EXTENSION_ID is derived from manifest.json's key", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { createHash } = await import("node:crypto");
+    const { resolve } = await import("node:path");
+    const { EXTENSION_ID } = await import("@personalhub/shared");
+    const m = JSON.parse(readFileSync(resolve(__dirname, "../../../extension/manifest.json"), "utf8"));
+    const hex = createHash("sha256").update(Buffer.from(m.key, "base64")).digest("hex").slice(0, 32);
+    expect([...hex].map((h) => String.fromCharCode(97 + parseInt(h, 16))).join("")).toBe(EXTENSION_ID);
+    expect(m.externally_connectable.matches).toEqual(["https://personalhub-one.vercel.app/*"]);
   });
 });

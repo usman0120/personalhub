@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { toast } from "sonner";
-import { Copy, Download, LogOut, Monitor, ShieldCheck, ShieldOff } from "lucide-react";
-import type { SessionInfo } from "@personalhub/shared";
+import { Copy, Download, LogOut, Monitor, Puzzle, ShieldCheck, ShieldOff } from "lucide-react";
+import type { CaptureTokenInfo, SessionInfo } from "@personalhub/shared";
 import { useHub } from "@/components/providers/HubProvider";
 import { api, errorMessage } from "@/lib/api/client";
 import { downloadBytes } from "@/lib/data/backup";
@@ -175,6 +175,47 @@ function Sessions() {
   );
 }
 
+/** Capture tokens per browser/profile (§5.2): last use and revoke. Revoking stops only that browser. */
+function ConnectedApps() {
+  const [tokens, setTokens] = useState<CaptureTokenInfo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setError(null);
+    api<CaptureTokenInfo[]>("/api/tokens").then((t) => setTokens(t.filter((x) => !x.revokedAt)), (e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+  const revoke = async (t: CaptureTokenInfo) => {
+    try {
+      await api(`/api/tokens/${t.id}`, { method: "DELETE" });
+      toast.success(`${t.name} disconnected`);
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  return (
+    <>
+      <h3 className="mt-8 mb-2 text-[13.5px] font-semibold">Connected apps</h3>
+      {error ? <ErrorState message={error} onRetry={load} /> : !tokens ? <ListSkeleton rows={2} /> : tokens.length === 0 ? (
+        <p className="rounded-lg border border-dashed px-3 py-4 text-[13px] text-muted-foreground">No extensions or tools connected.</p>
+      ) : (
+        <ul className="divide-y rounded-lg border" aria-label="Connected apps">
+          {tokens.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
+              <Puzzle className="size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-medium">{t.name}</p>
+                <p className="text-[12px] text-muted-foreground">{t.scopes.join(", ")} · {t.lastUsedAt ? `used ${relativeTime(t.lastUsedAt)}` : "never used"} · since {shortDate(t.createdAt)}</p>
+              </div>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void revoke(t)}>Revoke</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 interface AuditEntry { id: string; type: string; meta: Record<string, unknown>; createdAt: number }
 const AUDIT_LABEL: Record<string, string> = {
   "session.created": "Signed in",
@@ -188,6 +229,9 @@ const AUDIT_LABEL: Record<string, string> = {
   "mfa.recovery_used": "Recovery code used",
   "token.created": "Capture token created",
   "token.revoked": "Capture token revoked",
+  "device.added": "Notification device added",
+  "device.removed": "Notification device removed",
+  "file.deleted": "File deleted",
   "data.exported": "Data exported",
   alert: "Security alert",
 };
@@ -250,6 +294,7 @@ export function SecuritySection() {
         )}
       </SettingRow>
       <Sessions />
+      <ConnectedApps />
       <AuditLog />
       <p className="mt-6 text-[12px] text-muted-foreground">
         Also in the Firebase console: Authentication › Settings › User actions → turn off <em>Enable create (sign-up)</em>, and keep only the providers you use.

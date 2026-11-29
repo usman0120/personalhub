@@ -1,4 +1,3 @@
-/// <reference lib="webworker" />
 import { fitWithin, ssim, strategyFor, worthIt } from "./ssim";
 
 /**

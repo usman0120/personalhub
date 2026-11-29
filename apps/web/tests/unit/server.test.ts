@@ -265,3 +265,17 @@ describe("extension (v1.1 §5)", () => {
     expect(m.externally_connectable.matches).toEqual(["https://personalhub-one.vercel.app/*"]);
   });
 });
+
+describe("storage env tolerance", () => {
+  it("accepts quoted/padded/uppercase values and reports what is missing", async () => {
+    const { storageDriver, r2Configured, storageStatus } = await import("@/lib/storage/r2");
+    const keep = { ...process.env };
+    Object.assign(process.env, { STORAGE_DRIVER: ' "R2" ', R2_ACCOUNT_ID: "'acc'", R2_ACCESS_KEY_ID: "k", R2_SECRET_ACCESS_KEY: "", R2_BUCKET: "b" });
+    expect(storageDriver()).toBe("r2");
+    expect(r2Configured()).toBe(false);
+    expect(storageStatus()).toBe("missing R2_SECRET_ACCESS_KEY");
+    process.env.STORAGE_DRIVER = "none";
+    expect(storageStatus()).toMatch(/expected r2/);
+    process.env = keep;
+  });
+});

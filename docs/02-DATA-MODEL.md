@@ -366,3 +366,12 @@ written only by the server.
 
 Items gain `attachments?: string[]` (file ids, at most 20; rules check list ≤ 20) and
 `image.fileId` for image items whose picture is in R2.
+
+### 2.14 Notifications (v1.1 §4, ADR-012)
+
+- `users/{uid}/devices/{id}` — server-written, owner read-only:
+  `{ token, name, platform, createdAt, lastSeenAt }`. The id is `sha256(token)[:32]`.
+- `tasks.remindAt?: Timestamp|null` and `tasks.notifiedAt?: Timestamp|null`. Rules accept
+  timestamps only.
+- `settings.notifications`: `{ taskReminders, renewals, briefing, weeklyReview,
+  quietHours: { start: "HH:MM", end: "HH:MM" } | null }`. Defaults: all on, quiet hours 23:00–07:00.

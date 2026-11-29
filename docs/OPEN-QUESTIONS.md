@@ -49,3 +49,7 @@ Add questions/assumptions here while building.
 21. **Dedupe:** an identical file (same SHA-256) on the same item isn't uploaded twice. On another
     item it is uploaded again and the toast says so (there is no shared object reference counting).
 22. **Usage meter** counts the full-size objects; thumbnails (~30 KB each) aren't counted.
+23. **Reminders without an external trigger:** exact-time reminders fire while the app is open (in-app
+    ticker); otherwise they go out with the daily 08:00 run. Revisit if late reminders hurt.
+24. **Timed due dates set a reminder at the due time** (§4.2 "set from the due date"); `!remind` with
+    no time on a dated task means 09:00 that day.

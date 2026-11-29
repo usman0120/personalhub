@@ -10,6 +10,7 @@ import { AreasSection, GeneralSection, TagsSection } from "@/components/settings
 import { RulesSection } from "@/components/settings/rules";
 import { AiSection } from "@/components/settings/ai";
 import { SecuritySection } from "@/components/settings/security";
+import { NotificationsSection } from "@/components/settings/notifications";
 import { CaptureSection, DataSection, StorageSection } from "@/components/settings/system";
 
 const SECTIONS: Record<SettingsSection, { label: string; C: ComponentType }> = {
@@ -20,6 +21,7 @@ const SECTIONS: Record<SettingsSection, { label: string; C: ComponentType }> = {
   ai: { label: "AI", C: AiSection },
   capture: { label: "Capture", C: CaptureSection },
   storage: { label: "Storage", C: StorageSection },
+  notifications: { label: "Notifications", C: NotificationsSection },
   security: { label: "Security", C: SecuritySection },
   data: { label: "Data", C: DataSection },
 };

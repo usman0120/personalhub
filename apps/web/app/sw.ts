@@ -38,6 +38,43 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+// v1.1 §4: FCM delivers data-only web pushes; render them here (no Firebase SDK in the worker).
+self.addEventListener("push", (event) => {
+  let d: { title?: string; body?: string; link?: string; tag?: string } = {};
+  try {
+    const raw = event.data?.json() as { data?: typeof d } & typeof d;
+    d = raw?.data ?? raw ?? {};
+  } catch {
+    d = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.title || "PersonalHub", {
+      body: d.body ?? "",
+      icon: "/icons/192.png",
+      badge: "/icons/192.png",
+      tag: d.tag || undefined,
+      data: { link: d.link || "/" },
+    }),
+  );
+});
+
+// Clicking opens the exact screen, reusing an open window when there is one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = new URL((event.notification.data?.link as string) || "/", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (win) {
+        await win.focus();
+        return void (await win.navigate(link).catch(() => self.clients.openWindow(link)));
+      }
+      await self.clients.openWindow(link);
+    })(),
+  );
+});
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,

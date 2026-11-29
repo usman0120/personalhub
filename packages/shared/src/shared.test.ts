@@ -295,3 +295,39 @@ describe("resolveTaskModel (§6.1 smart defaults)", () => {
     expect(resolveTaskModel(ai, "chat")).toMatchObject({ providerId: "groq", source: "auto" });
   });
 });
+
+import { buildBriefing, daysUntil, dueReminders, inQuietHours, renewalAlerts } from "./notify";
+describe("reminders and notifications (v1.1 §4)", () => {
+  const now = new Date("2026-11-29T10:00:00+05:00"); // Sunday 10:00 Karachi
+  it("!remind sets an exact reminder; timed due dates remind at the due time", () => {
+    const a = parseTask("call bank !remind 9am tomorrow", now);
+    expect(a.title).toBe("call bank");
+    expect(new Date(a.remindAt!).getHours()).toBe(9);
+    const b = parseTask("standup fri 5pm", now);
+    expect(b.remindAt).toBe(b.due);
+    expect(parseTask("read book friday", now).remindAt).toBeNull();
+    const c = parseTask("pay rent friday !remind", now);
+    expect(new Date(c.remindAt!).getHours()).toBe(9);
+  });
+  const task = (o: Record<string, unknown>) => ({ id: "t", title: "T", status: "todo", due: null, dueHasTime: false, priority: 2, projectId: null, itemId: null, areaId: null, source: "manual", completedAt: null, createdAt: 0, updatedAt: 0, isDeleted: false, deletedAt: null, ...o }) as never;
+  it("dueReminders is idempotent via notifiedAt and skips done tasks", () => {
+    const t = now.getTime();
+    const list = [task({ id: "a", remindAt: t - 1 }), task({ id: "b", remindAt: t - 1, notifiedAt: t }), task({ id: "c", remindAt: t + 60_000 }), task({ id: "d", remindAt: t - 1, status: "done" })];
+    expect(dueReminders(list, t).map((x: { id: string }) => x.id)).toEqual(["a"]);
+  });
+  it("quiet hours cross midnight in the owner's time zone", () => {
+    const q = { start: "23:00", end: "07:00" };
+    expect(inQuietHours(Date.parse("2026-11-29T23:30:00+05:00"), "Asia/Karachi", q)).toBe(true);
+    expect(inQuietHours(Date.parse("2026-11-29T06:59:00+05:00"), "Asia/Karachi", q)).toBe(true);
+    expect(inQuietHours(Date.parse("2026-11-29T08:00:00+05:00"), "Asia/Karachi", q)).toBe(false);
+    expect(inQuietHours(Date.parse("2026-11-29T23:30:00+05:00"), "Asia/Karachi", null)).toBe(false);
+  });
+  it("renewals alert at 7 and 1 days; briefing summarises the day", () => {
+    const t = now.getTime();
+    const acc = (id: string, days: number) => ({ id, service: id, renewalDate: t + days * 86_400_000, status: "active", isDeleted: false }) as never;
+    expect(renewalAlerts([acc("a", 7), acc("b", 1), acc("c", 3)], t, "Asia/Karachi").map((r) => r.days)).toEqual([7, 1]);
+    expect(daysUntil(t + 86_400_000, t, "Asia/Karachi")).toBe(1);
+    const b = buildBriefing({ tasks: [task({ title: "Ship v1.1", due: t + 3_600_000 }), task({ due: t - 2 * 86_400_000 })], inboxCount: 4, accounts: [acc("x", 3)] }, t, "Asia/Karachi");
+    expect(b.body).toBe("1 due today: Ship v1.1 · 1 overdue · 4 in Inbox · 1 renewal this week");
+  });
+});

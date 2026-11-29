@@ -148,6 +148,9 @@ IndexedDB and updated from the delta-sync listener.
 | `KEY_ENCRYPTION_VERSION` | server | Integer for key rotation |
 | `CAPTURE_TOKEN_PEPPER` | server | Secret mixed into capture-token hashes (also recovery-code and IP hashes) |
 | `R2_ENDPOINT` | server | Dev/e2e only: points R2 at the in-memory stand-in `/api/dev/r2`; ignored in production |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | client | Web Push certificate key pair (Firebase console › Cloud Messaging) for FCM tokens |
+| `CRON_SECRET` | server | Vercel Cron sends it as `Authorization: Bearer …` to `/api/cron/*` |
+| `NOTIFY_DRIVER` | server | Optional `log`: record pushes in memory instead of FCM (automatic with emulators) |
 | `MFA_ISSUER` | server | Optional. Name shown in authenticator apps (default `PersonalHub`) |
 | `STORAGE_DRIVER` | server | `none` (default) or `r2` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | server | Only if `r2` |

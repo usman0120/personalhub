@@ -243,3 +243,17 @@ describe("files + attachments (v1.1 §3)", () => {
     await assertFails(setDoc(doc(owner(), "users/u1/items/c"), item({ attachments: "f1" })));
   });
 });
+
+describe("reminders + devices (v1.1 §4)", () => {
+  it("tasks accept remindAt/notifiedAt timestamps only", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "users/u1/tasks/r1"), task({ remindAt: Timestamp.now(), notifiedAt: null })));
+    await assertFails(setDoc(doc(owner(), "users/u1/tasks/r2"), task({ remindAt: "tomorrow" })));
+  });
+  it("devices are owner-readable and never client-written", async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore() as unknown as Firestore, "users/u1/devices/d1"), { token: "t", name: "Laptop" });
+    });
+    await assertSucceeds(getDoc(doc(owner(), "users/u1/devices/d1")));
+    await assertFails(setDoc(doc(owner(), "users/u1/devices/d2"), { token: "evil" }));
+  });
+});

@@ -22,7 +22,7 @@ export function normalizePrivateKey(v?: string): string | undefined {
   return `-----BEGIN ${m[1]}-----\n${body.match(/.{1,64}/g)!.join("\n")}\n-----END ${m[1]}-----\n`;
 }
 
-function adminApp(): App {
+export function adminApp(): App {
   if (app) return app;
   if (getApps().length) return (app = getApps()[0]!);
   const projectId = unquote(process.env.FIREBASE_ADMIN_PROJECT_ID) || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "demo-personalhub";

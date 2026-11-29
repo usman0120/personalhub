@@ -1,13 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Link2, MoreHorizontal, Trash2 } from "lucide-react";
+import { Bell, Calendar, Link2, MoreHorizontal, Trash2 } from "lucide-react";
 import type { Project, Task } from "@personalhub/shared";
 import { restore, softDelete, updateDocument } from "@/lib/data/repos";
 import { useUi } from "@/components/shell/UiProvider";
 import { fromDateInput, relativeTime, shortDate, startOfDay, toDateInput, undoToast, useNow } from "@/lib/ui";
 import { Button, Checkbox, cn, Input, Select } from "@/components/ui/primitives";
 import { Popover } from "@/components/ui/overlay";
+
+/** epoch ms → "YYYY-MM-DDTHH:MM" in local time for <input type="datetime-local">. */
+const toLocalDateTime = (ms?: number | null) => {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 
 const PRIORITY_COLOR = { 1: "bg-destructive", 2: "bg-warning", 3: "bg-muted-foreground/40" } as const;
 const PRIORITY_LABEL = { 1: "High", 2: "Medium", 3: "Low" } as const;
@@ -46,6 +53,9 @@ export function TaskRow({ task, projects, showProject = true }: { task: Task; pr
           {Math.abs(task.due - now) < 6 * 86_400_000 ? relativeTime(task.due) : shortDate(task.due, task.dueHasTime)}
         </span>
       ) : null}
+      {task.remindAt && !task.notifiedAt && !done ? (
+        <span title={`Reminder ${shortDate(task.remindAt, true)}`} aria-label={`Reminder ${shortDate(task.remindAt, true)}`}><Bell className="size-3.5 shrink-0 text-muted-foreground" /></span>
+      ) : null}
       <Popover
         align="end"
         className="w-64"
@@ -57,6 +67,19 @@ export function TaskRow({ task, projects, showProject = true }: { task: Task; pr
             <div className="mt-1 flex gap-1.5">
               <Input type="date" value={toDateInput(task.due)} onChange={(e) => update({ due: fromDateInput(e.target.value, true), dueHasTime: false })} className="h-8" />
               {task.due ? <Button size="sm" variant="ghost" onClick={() => update({ due: null })}>Clear</Button> : null}
+            </div>
+          </label>
+          <label className="block text-xs text-muted-foreground">
+            <span className="flex items-center gap-1"><Bell className="size-3" /> Reminder</span>
+            <div className="mt-1 flex gap-1.5">
+              <Input
+                type="datetime-local"
+                aria-label="Reminder"
+                value={toLocalDateTime(task.remindAt)}
+                onChange={(e) => update({ remindAt: e.target.value ? new Date(e.target.value).getTime() : null, notifiedAt: null })}
+                className="h-8"
+              />
+              {task.remindAt ? <Button size="sm" variant="ghost" onClick={() => update({ remindAt: null, notifiedAt: null })}>Clear</Button> : null}
             </div>
           </label>
           <label className="block text-xs text-muted-foreground">Priority

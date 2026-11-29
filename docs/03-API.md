@@ -165,3 +165,14 @@ Auth routes use their own rate-limit buckets (`auth` 20/min, `mfa` 10/min).
 | `POST /api/storage/test` | session | → `{ ok, steps: { upload, read, delete } }` (1 KB round trip) |
 
 Allowed types: images, PDF, text/Markdown/CSV, Office, ZIP; 25 MB each, 20 per item.
+
+## v1.1 notifications (§4, ADR-012)
+
+| Route | Auth | In → Out |
+|---|---|---|
+| `POST /api/notifications/devices` | session | `{ token, name, platform }` → `{ id }` |
+| `PATCH /api/notifications/devices/{id}` | session | `{ name }` |
+| `DELETE /api/notifications/devices/{id}` | session | removes the device (it stops receiving) |
+| `POST /api/notifications/test` | session | → `{ sent }` |
+| `GET /api/cron/daily` | `Bearer CRON_SECRET` (Vercel Cron) | reminders, renewals, briefing, Sunday weekly review |
+| `GET /api/cron/reminders` | `Bearer CRON_SECRET` | due reminders only (for an optional external trigger) |

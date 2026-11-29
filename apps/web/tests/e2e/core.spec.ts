@@ -72,7 +72,8 @@ for (const path of ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts
 
 test("warm load renders from cache without waiting for /api/me (§8.1)", async ({ page }) => {
   await signIn(page);
-  // Second load: /api/me is held for 8 s, the shell and data must still appear well before that.
+  // Second load: /api/me is held until the end of the test; the shell and data must still appear.
+  // (Prod target is < 1.5 s; 10 s leaves room for the dev server compiling under parallel load.)
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   await page.route("**/api/me", async (route) => {
@@ -81,8 +82,8 @@ test("warm load renders from cache without waiting for /api/me (§8.1)", async (
   });
   const started = Date.now();
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Quick capture" })).toBeVisible({ timeout: 5_000 });
-  expect(Date.now() - started).toBeLessThan(5_000);
+  await expect(page.getByRole("textbox", { name: "Quick capture" })).toBeVisible({ timeout: 10_000 });
+  expect(Date.now() - started).toBeLessThan(10_000);
   release();
 });
 

@@ -56,12 +56,11 @@ export async function audit(uid: string, type: string, meta: Record<string, unkn
   });
 }
 
-/**
- * Security alert hook. v1.1 step 3 records the alert in the audit log; step 5 delivers it as a push
- * notification to every enabled device.
- */
+/** Security alert: recorded in the audit log and pushed to every device (always on, ignores quiet hours). */
 export async function securityAlert(uid: string, title: string, body: string, link = "/settings/security") {
   await audit(uid, "alert", { title, body, link });
+  const { pushToOwner } = await import("@/lib/server/notify");
+  await pushToOwner(uid, { title, body, link, tag: "security" }, { security: true }).catch((e) => console.error("security push failed", (e as Error).message));
 }
 
 /** Browser/OS/location from request headers. Only a peppered hash of the IP is kept. */

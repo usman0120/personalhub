@@ -12,6 +12,8 @@ export interface ParsedTask {
   projectToken: string | null;
   tags: string[];
   areaToken: string | null;
+  /** v1.1 §4: `!remind 9am` (or a timed due date) sets an exact reminder. */
+  remindAt: number | null;
 }
 
 export interface QuickAddResult {
@@ -28,6 +30,7 @@ export interface QuickAddResult {
 const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]{1,40})/gu;
 const AREA_RE = /(^|\s)@([\p{L}\p{N}_-]{1,40})/gu;
 const PRIORITY_RE = /(^|\s)!([123])(?=\s|$)/;
+const REMIND_RE = /(^|\s)!remind\b/i;
 
 function collect(re: RegExp, text: string): { tokens: string[]; rest: string } {
   const tokens: string[] = [];
@@ -47,6 +50,17 @@ const squash = (s: string) => s.replace(/\s{2,}/g, " ").trim();
 export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   let text = input.trim();
   let priority: 1 | 2 | 3 = 2;
+  // `!remind <when>`: the time expression right after the token (chrono), else "at the due time".
+  let remind: { at: number | null } | null = null;
+  const rm = REMIND_RE.exec(text);
+  if (rm) {
+    const after = text.slice(rm.index + rm[0].length);
+    const hit = chrono.parse(after, now, { forwardDate: true })[0];
+    const leading = hit && after.slice(0, hit.index).trim() === "";
+    remind = { at: leading ? hit!.start.date().getTime() : null };
+    const cut = leading ? hit!.index + hit!.text.length : 0;
+    text = text.slice(0, rm.index) + rm[1] + after.slice(cut);
+  }
   const pm = PRIORITY_RE.exec(text);
   if (pm) {
     priority = Number(pm[2]) as 1 | 2 | 3;
@@ -68,6 +82,10 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
     text = text.slice(0, r.index) + text.slice(r.index + r.text.length);
   }
   const title = squash(text) || squash(input);
+  let remindAt: number | null = null;
+  if (remind?.at) remindAt = remind.at;
+  else if (remind && due) remindAt = dueHasTime ? due : new Date(new Date(due).setHours(9, 0, 0, 0)).getTime();
+  else if (dueHasTime && due) remindAt = due;
   return {
     title,
     due,
@@ -76,6 +94,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
     projectToken: tagRes.tokens[0] ?? null,
     tags: [],
     areaToken: areaRes.tokens[0] ?? null,
+    remindAt,
   };
 }
 

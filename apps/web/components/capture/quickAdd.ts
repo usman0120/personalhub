@@ -45,7 +45,7 @@ export async function createTask(text: string, ctx: Pick<QuickAddContext, "areas
   const t = parseTask(text);
   const projectId = extra.projectId ?? resolveProject(t.projectToken, stores.projects.all());
   return createDoc("tasks", {
-    title: t.title, status: "todo", due: t.due, dueHasTime: t.dueHasTime, priority: t.priority,
+    title: t.title, status: "todo", due: t.due, dueHasTime: t.dueHasTime, priority: t.priority, remindAt: t.remindAt, notifiedAt: null,
     projectId, itemId: extra.itemId ?? null, areaId: resolveArea(t.areaToken, ctx.areas),
     source: "quickadd", completedAt: null, isDeleted: false, deletedAt: null,
   });

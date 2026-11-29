@@ -22,6 +22,7 @@ export function fromFs<T>(value: unknown): T {
 const TS_KEYS = new Set([
   "capturedAt", "reviewedAt", "deletedAt", "decidedAt", "fetchedAt", "due", "completedAt", "deadline",
   "lastActivityAt", "renewalDate", "lastReviewedAt", "lastHitAt", "lastUsedAt", "lastExportAt",
+  "remindAt", "notifiedAt",
 ]);
 
 /** Converts known millis fields (and nested `updatedAt`) to Timestamps for writes. */

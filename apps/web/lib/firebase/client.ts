@@ -12,6 +12,8 @@ const config = {
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "demo-personalhub.firebaseapp.com",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "demo-personalhub",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "demo-app",
+  // FCM needs the sender id (= project number), which is the second segment of a web appId "1:<n>:web:<h>".
+  messagingSenderId: (process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "").split(":")[1] || undefined,
 };
 
 export const useEmulators = process.env.NEXT_PUBLIC_USE_EMULATORS === "1";

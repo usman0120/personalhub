@@ -181,6 +181,20 @@ export type AiSettings = z.infer<typeof AiSettingsSchema>;
 export const SavedViewSchema = z.object({ id: z.string(), name: z.string().max(40), filter: LibraryFilterSchema });
 export type SavedView = z.infer<typeof SavedViewSchema>;
 
+/** v1.1 §4 notification preferences. Security alerts are always on. */
+export const NotificationSettingsSchema = z.object({
+  taskReminders: z.boolean(),
+  renewals: z.boolean(),
+  briefing: z.boolean(),
+  weeklyReview: z.boolean(),
+  /** "HH:MM" local; non-security notifications wait until the end of quiet hours. */
+  quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).nullable(),
+});
+export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  taskReminders: true, renewals: true, briefing: true, weeklyReview: true, quietHours: { start: "23:00", end: "07:00" },
+};
+
 export const SettingsSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
   areas: z.array(AreaSchema),
@@ -193,6 +207,7 @@ export const SettingsSchema = z.object({
   views: z.array(SavedViewSchema).max(LIMITS.savedViews),
   lastExportAt: NullableMillis,
   ai: AiSettingsSchema,
+  notifications: NotificationSettingsSchema.default(DEFAULT_NOTIFICATION_SETTINGS),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -235,6 +250,9 @@ export const TaskSchema = z.object({
   areaId: z.string().nullable(),
   source: z.enum(["manual", "quickadd", "ai"]),
   completedAt: NullableMillis,
+  /** v1.1 §4: exact reminder time; `notifiedAt` makes sending idempotent. */
+  remindAt: NullableMillis.optional(),
+  notifiedAt: NullableMillis.optional(),
   ...syncFields,
 });
 export type Task = z.infer<typeof TaskSchema>;

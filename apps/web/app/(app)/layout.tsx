@@ -10,6 +10,7 @@ import { ItemDrawer, OfflineBanner } from "@/components/shell/Overlays";
 import { QuickCaptureDialog } from "@/components/capture/QuickCapture";
 import { SearchProvider } from "@/lib/search";
 import { SecurityBanner, StepUpHost } from "@/components/security/StepUp";
+import { ReminderTicker } from "@/components/shell/ReminderTicker";
 import { ListSkeleton } from "@/components/ui/states";
 
 // Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
@@ -51,6 +52,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <CommandPalette />
         <ItemDrawer />
         <StepUpHost />
+        <ReminderTicker />
       </SearchProvider>
     </UiProvider>
   );

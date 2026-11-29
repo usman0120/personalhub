@@ -1,4 +1,5 @@
 import type { Area, Item, ItemKind, ItemSource, Rule, Settings } from "./schemas/entities";
+import { DEFAULT_NOTIFICATION_SETTINGS } from "./schemas/entities";
 import { detectPlatform } from "./platform";
 import { getDomain, normalizeUrl } from "./url";
 
@@ -31,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoApply: { enabled: false, fields: ["tags", "areaId"], minConfidence: 0.85 },
     dailyRequestLimit: 150,
   },
+  notifications: DEFAULT_NOTIFICATION_SETTINGS,
 };
 
 type SeedRule = Omit<Rule, "createdAt" | "updatedAt">;

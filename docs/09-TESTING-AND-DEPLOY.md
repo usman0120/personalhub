@@ -26,6 +26,14 @@ opportunities → security. Security runs last because it revokes sessions.
   faster than one person. Production limits are unchanged.
 - **Writes before navigation.** Test browsers use Firestore's memory cache. After a write, navigate
   in-app or wait until the value is visibly saved; a full `page.goto` can drop the pending write.
+- **Lighthouse on signed-in pages:**
+  1. Build and start a production build with every env var overridden to the emulators. The shell
+     env wins over `.env` files.
+  2. `apps/web/.env.production.local` holds the REAL production config, so verify first: the built
+     client has no production project id, and the server accepts an emulator-issued token.
+  3. Sign a Chromium profile in, start that Chromium with `--remote-debugging-port`, then run
+     `lighthouse --port … --disable-storage-reset`.
+  4. Results for v1.1.0 are in CHANGELOG.md.
 - **Emulator restarts** reset the owner's settings (storage mode, AI). Specs set what they need
   themselves.
 

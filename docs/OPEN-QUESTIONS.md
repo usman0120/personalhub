@@ -85,3 +85,7 @@ Add questions/assumptions here while building.
     cron-job.org setup in the spec, per the owner's decision not to use an external scheduler.
 37. **`note:` prefix** (Help topic 2) is now stripped like `idea:`, and Library search accepts `type:` as
     an alias of `kind:` (Help topic 4). `has:file` and `has:attachment` are aliases of `has:files`.
+38. **v1.1.0 shipped with mobile Lighthouse performance below 90** (Home 58, Inbox 62; desktop 98–99).
+    The owner chose to tag now and fix later. Follow-up: render the shell and cached data before
+    loading the Firebase SDK. Measure against an emulator-only production build (all env overridden,
+    see 09-TESTING), never against `.env.production.local`.

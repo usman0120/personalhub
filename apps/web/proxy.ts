@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://*.r2.cloudflarestorage.com${emulators}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
-    `frame-src https://*.firebaseapp.com https://accounts.google.com${authDomain}`,
+    `frame-src https://*.firebaseapp.com https://accounts.google.com${authDomain}${process.env.NEXT_PUBLIC_USE_EMULATORS === "1" ? " http://127.0.0.1:9199" : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

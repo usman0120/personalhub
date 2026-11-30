@@ -137,7 +137,11 @@ export const FileCompleteInput = z.object({ fileId: z.string().regex(/^[A-Za-z0-
 
 // v1.1 §6.3 semantic memory
 export const EmbedItemsInput = z.object({ itemIds: z.array(z.string().min(1).max(128)).min(1).max(20) });
-export const EmbedQueryInput = z.object({ text: z.string().min(1).max(2000) });
+export const EmbedQueryInput = z.object({
+  text: z.string().min(1).max(2000),
+  /** "document" compares like-for-like with stored item vectors (duplicate checks). */
+  kind: z.enum(["query", "document"]).optional(),
+});
 
 // v1.1 §6.5 writing help
 export const WRITE_ACTIONS = ["improve", "shorten", "professional", "translate", "tasks", "reply"] as const;
@@ -147,3 +151,6 @@ export const AiWriteInput = z.object({
   text: z.string().min(1).max(8000),
 });
 export const WriteResultSchema = z.object({ text: z.string().max(12000) });
+
+// v1.1 §6.7 digest
+export const AiDigestInput = z.object({ period: z.enum(["day", "week"]) });

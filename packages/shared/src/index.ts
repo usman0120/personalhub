@@ -13,3 +13,4 @@ export * from "./aiResolve";
 export * from "./notify";
 export * from "./similar";
 export * from "./diff";
+export * from "./digest";

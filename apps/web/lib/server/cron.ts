@@ -10,6 +10,7 @@ import { fail, ownerEmails, userRef } from "@/lib/api/server";
 import { pushToOwner } from "@/lib/server/notify";
 import { loadItem, loadSettings } from "@/lib/server/items";
 import { suggestForItem } from "@/lib/ai/suggest";
+import { aiDigest, loadDigestFacts } from "@/lib/ai/digest";
 
 /** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`; anything else is refused. */
 export function requireCron(req: Request) {
@@ -91,12 +92,20 @@ export async function dailyRun(uid: string, now = Date.now()) {
   if (n.briefing) {
     const inbox = await userRef(uid).collection("items").where("status", "==", "inbox").where("isDeleted", "==", false).count().get();
     const b = buildBriefing({ tasks, inboxCount: inbox.data().count, accounts }, now, tz);
-    result.briefing = (await pushToOwner(uid, { title: b.title, body: b.body, link: "/", tag: "briefing" }, { now })) !== null;
+    let body = b.body;
+    // §6.7: optional AI paragraph about yesterday; the counts line stays as the fallback.
+    if (n.aiSummary) {
+      const settings = await loadSettings(uid);
+      const { aiFacts } = await loadDigestFacts(uid, settings, "day", now, tz);
+      const d = await aiDigest(uid, settings, aiFacts).catch(() => null);
+      if (d?.ai) body = d.text;
+    }
+    result.briefing = (await pushToOwner(uid, { title: b.title, body, link: "/", tag: "briefing" }, { now })) !== null;
   }
   if (n.weeklyReview && isSundayIn(now, tz)) {
     const soon = closingSoon(opportunities, now, 7).length;
     const body = `Ten minutes to clear the Inbox and plan the week.${soon ? ` ${soon} opportunit${soon === 1 ? "y closes" : "ies close"} in the next 7 days.` : ""}`;
-    result.weekly = (await pushToOwner(uid, { title: "Weekly review", body, link: "/inbox", tag: "weekly" }, { now })) !== null;
+    result.weekly = (await pushToOwner(uid, { title: "Weekly review", body, link: "/review", tag: "weekly" }, { now })) !== null;
   }
   // Smart capture queue (§6.8): up to 20 pending items per run, inside the normal AI budget.
   const pending = await userRef(uid).collection("items").where("ai.status", "==", "pending").limit(20).get();

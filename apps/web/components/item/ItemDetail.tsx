@@ -22,6 +22,7 @@ import { BlobImage } from "./BlobImage";
 import { Attachments } from "./Attachments";
 import { OpportunityFields } from "./OpportunityFields";
 import { WritingHelp } from "./WritingHelp";
+import { Related } from "./Related";
 
 /** Debounced autosave for a text field (800 ms). */
 function useAutosave(item: Item | undefined, field: "note" | "title", delay = 800) {
@@ -330,6 +331,7 @@ export function ItemDetail({ id, onClose, full }: { id: string; onClose?: () => 
           <blockquote className="border-l-2 pl-3 text-[13px] whitespace-pre-wrap text-muted-foreground">{item.selection}</blockquote>
         ) : null}
 
+        <Related item={item} />
         <AiPanel item={item} />
         <LinkedTasks item={item} />
       </div>

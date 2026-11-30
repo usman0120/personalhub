@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bot, Briefcase, CheckSquare, FolderKanban, Home, Inbox, KeyRound, Library, LogOut, Menu as MenuIcon, Moon, Plus, Search,
+  Bot, Briefcase, CalendarCheck, CheckSquare, FolderKanban, Home, Inbox, KeyRound, Library, LogOut, Menu as MenuIcon, Moon, Plus, Search,
   Settings, Sun, Trash2, Upload,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -26,6 +26,7 @@ const NAV = [
   { href: "/assistant", label: "Assistant", icon: Bot },
 ];
 const SECONDARY = [
+  { href: "/review", label: "Weekly review", icon: CalendarCheck },
   { href: "/import", label: "Import", icon: Upload },
   { href: "/trash", label: "Trash", icon: Trash2 },
   { href: "/settings/general", label: "Settings", icon: Settings },

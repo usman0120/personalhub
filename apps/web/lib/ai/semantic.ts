@@ -7,13 +7,13 @@ import { stores } from "@/lib/data/repos";
 const queryCache = new Map<string, number[]>();
 
 /** Embeds a query (cached per session) and ranks stored item vectors on the client (§6.3). */
-export async function semanticSearch(text: string, k = 12, min = 0.25): Promise<Array<{ id: string; score: number }>> {
+export async function semanticSearch(text: string, k = 12, min = 0.25, kind: "query" | "document" = "query"): Promise<Array<{ id: string; score: number }>> {
   const rows = stores.embeddings.all();
   if (!rows.length || !text.trim()) return [];
-  const key = text.trim().toLowerCase().slice(0, 500);
+  const key = `${kind}:${text.trim().toLowerCase().slice(0, 500)}`;
   let vector = queryCache.get(key);
   if (!vector) {
-    vector = (await api<{ vector: number[] }>("/api/ai/embed-query", { body: { text: key } })).vector;
+    vector = (await api<{ vector: number[] }>("/api/ai/embed-query", { body: { text: text.trim().slice(0, 2000), kind } })).vector;
     queryCache.set(key, vector);
   }
   const live = new Set(stores.items.all().filter((i) => !i.isDeleted).map((i) => i.id));

@@ -5,7 +5,7 @@ import { Dialog as D } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Bot, Briefcase, CheckSquare, ClipboardPaste, FileText, FolderKanban, Home, Inbox, KeyRound, Library, Plus, Settings, Trash2, Upload,
+  Bot, Briefcase, CalendarCheck, CheckSquare, ClipboardPaste, FileText, FolderKanban, Home, Inbox, KeyRound, Library, Plus, Settings, Trash2, Upload,
 } from "lucide-react";
 import { useSearchIndex } from "@/lib/search";
 import { useUi } from "./UiProvider";
@@ -19,6 +19,7 @@ const NAV = [
   { label: "Opportunities", href: "/opportunities", icon: Briefcase },
   { label: "Accounts", href: "/accounts", icon: KeyRound },
   { label: "Assistant", href: "/assistant", icon: Bot },
+  { label: "Weekly review", href: "/review", icon: CalendarCheck },
   { label: "Import", href: "/import", icon: Upload },
   { label: "Trash", href: "/trash", icon: Trash2 },
   { label: "Settings", href: "/settings/general", icon: Settings },

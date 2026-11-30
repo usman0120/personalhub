@@ -106,3 +106,51 @@ test("Writing help: improve shows a diff; Accept updates the note, Discard leave
   await page.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   await expect(note).toHaveValue("The plan is simple");
 });
+
+test("Related in your hub and the likely-duplicate warning (semantic)", async ({ page }) => {
+  test.setTimeout(240_000);
+  // The earlier tests use up the AI budget (10 requests/min). If this test's captures hit the limit,
+  // their embeddings arrive only later via the queue, so start with a fresh minute.
+  await page.waitForTimeout(61_000);
+  await signIn(page);
+  // Auto-apply off so the first item's vector reflects only its text (the mock embeds words).
+  await page.goto("/settings/ai");
+  await setSwitch(page, "Auto-apply", false);
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/"]').click();
+  const tag = `quokka${Date.now() % 100000}`;
+  const text = `${tag} solar powered bicycle courier network for university campuses`;
+  const box = page.getByRole("textbox", { name: "Quick capture" });
+  await box.fill(`note: ${text}`);
+  await box.press("Enter");
+  await expect(page.getByText(/saved to Inbox/).first()).toBeVisible();
+  // Wait until Smart capture (and its embedding) has run for the first item.
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/inbox"]').click();
+  await page.getByRole("main").getByRole("button", { name: new RegExp(tag) }).first().click();
+  // The AI panel shows "mock · just now" once the suggestion (and its embedding) is done.
+  await expect(page.getByRole("dialog", { name: "Item" }).getByText(/^mock · /)).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("dialog", { name: "Item" }).getByRole("button", { name: "Close" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Item" })).toHaveCount(0);
+
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/"]').click();
+  await box.fill(`note: ${text} again`);
+  await box.press("Enter");
+  await expect(page.getByText(/Looks like something you saved on/)).toBeVisible({ timeout: 75_000 });
+
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/inbox"]').click();
+  await page.getByRole("main").getByRole("button", { name: new RegExp(`${tag}.*again`) }).first().click();
+  const related = page.getByRole("region", { name: "Related in your hub" });
+  await expect(related).toContainText(tag, { timeout: 30_000 });
+  await page.goto("/settings/ai");
+  await setSwitch(page, "Auto-apply", true);
+});
+
+test("Weekly review: facts from local data, then an AI week in review", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/review");
+  const summary = page.getByRole("region", { name: "Week in review" });
+  await expect(summary).toContainText(/You saved \d+ items? this week/, { timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Saved this week" }).getByRole("button").first()).toBeVisible();
+  await page.getByRole("button", { name: "Write my week in review" }).click();
+  await expect(summary.getByText("· written by AI")).toBeVisible({ timeout: 20_000 });
+  await expect(summary).toContainText(/You saved \d+ items? this week/);
+});

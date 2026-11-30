@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Briefcase } from "lucide-react";
-import { OPPORTUNITY_STATUSES, type Item, type Opportunity } from "@personalhub/shared";
+import { daysUntil, OPPORTUNITY_STATUSES, type Item, type Opportunity } from "@personalhub/shared";
 import { useLive } from "@/lib/data/hooks";
 import { updateItem } from "@/lib/data/repos";
 import { useUi } from "@/components/shell/UiProvider";
@@ -13,7 +13,7 @@ import { OPP_STATUS_LABEL } from "@/components/item/OpportunityFields";
 
 function Deadline({ ms, now }: { ms?: number | null; now: number }) {
   if (!ms) return <span className="text-muted-foreground">—</span>;
-  const days = Math.ceil((ms - now) / 86_400_000);
+  const days = daysUntil(ms, now, Intl.DateTimeFormat().resolvedOptions().timeZone);
   const label = days < 0 ? "passed" : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
   return (
     <span className={cn("tabular-nums", days >= 0 && days <= 3 ? "font-medium text-destructive" : days < 0 ? "text-muted-foreground line-through" : "")}>

@@ -373,5 +373,6 @@ Items gain `attachments?: string[]` (file ids, at most 20; rules check list ≤ 
   `{ token, name, platform, createdAt, lastSeenAt }`. The id is `sha256(token)[:32]`.
 - `tasks.remindAt?: Timestamp|null` and `tasks.notifiedAt?: Timestamp|null`. Rules accept
   timestamps only.
-- `settings.notifications`: `{ taskReminders, renewals, briefing, weeklyReview,
-  quietHours: { start: "HH:MM", end: "HH:MM" } | null }`. Defaults: all on, quiet hours 23:00–07:00.
+- `settings.notifications`: `{ taskReminders, renewals, briefing, weeklyReview, aiSummary,
+  quietHours: { start: "HH:MM", end: "HH:MM" } | null }`. Defaults: all on except `aiSummary` (§6.7, off),
+  quiet hours 23:00–07:00.

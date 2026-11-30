@@ -19,10 +19,12 @@ export default defineConfig({
     // Any open app consumes due reminders, so this runs with no other page open.
     { name: "notifications", use: { ...devices["Desktop Chrome"] }, testMatch: /notifications\.spec/, dependencies: ["files"] },
     // Turns on AI + auto-apply for the shared owner, so it runs after the parallel projects.
-    { name: "ai", use: { ...devices["Desktop Chrome"] }, testMatch: /ai\.spec|opportunities\.spec/, dependencies: ["notifications"] },
+    { name: "ai", use: { ...devices["Desktop Chrome"] }, testMatch: /ai\.spec/, dependencies: ["notifications"] },
+    // Own project: ai.spec toggles Auto-apply, which the opportunity test relies on.
+    { name: "opportunities", use: { ...devices["Desktop Chrome"] }, testMatch: /opportunities\.spec/, dependencies: ["ai"] },
     // 2FA enrolment and "sign out everywhere" revoke every session of the shared test owner, so this
     // spec runs last.
-    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["ai"] },
+    { name: "security", use: { ...devices["Desktop Chrome"] }, testMatch: /security\.spec/, dependencies: ["opportunities"] },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

@@ -356,3 +356,33 @@ describe("wordDiff (v1.1 §6.5)", () => {
     expect(wordDiff("same", "same")).toEqual([{ type: "same", text: "same" }]);
   });
 });
+
+import { digestDraft, digestFacts } from "./digest";
+describe("digest (v1.1 §6.7)", () => {
+  const now = Date.parse("2026-11-29T10:00:00+05:00");
+  const DAY = 86_400_000;
+  const item = (id: string, ago: number, o: Record<string, unknown> = {}) =>
+    ({ id, title: id, kind: "link", status: "library", tags: [], areaId: "career", capturedAt: now - ago * DAY, isDeleted: false, ...o }) as never;
+  const task = (o: Record<string, unknown>) => ({ id: "t", title: "T", status: "todo", due: null, completedAt: null, isDeleted: false, ...o }) as never;
+  const items = [
+    item("a", 1, { tags: ["career"] }), item("b", 1, { tags: ["career", "remote"] }), item("c", 3, { status: "inbox" }),
+    item("old", 9), item("gone", 1, { isDeleted: true }),
+  ];
+  const tasks = [task({ id: "d", title: "Apply", due: now + 3_600_000 }), task({ id: "e", status: "done", completedAt: now - DAY })];
+  it("day = yesterday only; week = last 7 days; deleted items are ignored", () => {
+    const day = digestFacts({ items, tasks, areaName: () => "Career" }, "day", now, "Asia/Karachi");
+    expect(day.saved.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(day.topTags[0]).toEqual(["career", 2]);
+    expect(day.dueToday.map((t) => t.id)).toEqual(["d"]);
+    expect(day.done.map((t) => t.id)).toEqual(["e"]);
+    const week = digestFacts({ items, tasks }, "week", now, "Asia/Karachi");
+    expect(week.saved.map((s) => s.id).sort()).toEqual(["a", "b", "c"]);
+    expect(week.inbox).toBe(1);
+  });
+  it("draft paragraph states the facts in plain words", () => {
+    const day = digestFacts({ items, tasks }, "day", now, "Asia/Karachi");
+    expect(digestDraft(day)).toBe("You saved 2 items yesterday, mostly about career and remote. You finished 1 task. 1 task is due today. 1 item waits in the Inbox.");
+    expect(digestDraft(digestFacts({ items: [], tasks: [] }, "week", now, "UTC"))).toBe("You saved nothing this week.");
+  });
+});
+

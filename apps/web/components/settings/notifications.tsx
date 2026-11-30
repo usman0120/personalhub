@@ -107,6 +107,11 @@ export function NotificationsSection() {
       <SettingRow title="Daily briefing" description="Today's tasks, overdue items, Inbox count and upcoming renewals.">
         <Switch checked={n.briefing} label="Daily briefing" onChange={(v) => save({ briefing: v })} />
       </SettingRow>
+      {n.briefing ? (
+        <SettingRow title="AI summary in the briefing" description="One paragraph about what you saved yesterday and what's due. Uses one AI request a day; items in AI-off areas are left out.">
+          <Switch checked={Boolean(n.aiSummary)} label="AI summary in the briefing" onChange={(v) => save({ aiSummary: v })} />
+        </SettingRow>
+      ) : null}
       <SettingRow title="Weekly review" description="A Sunday nudge to clear the Inbox and plan the week.">
         <Switch checked={n.weeklyReview} label="Weekly review" onChange={(v) => save({ weeklyReview: v })} />
       </SettingRow>

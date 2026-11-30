@@ -223,12 +223,14 @@ export const NotificationSettingsSchema = z.object({
   renewals: z.boolean(),
   briefing: z.boolean(),
   weeklyReview: z.boolean(),
+  /** v1.1 §6.7: add a one-paragraph AI summary to the daily briefing (uses one AI request a day). */
+  aiSummary: z.boolean().default(false),
   /** "HH:MM" local; non-security notifications wait until the end of quiet hours. */
   quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).nullable(),
 });
 export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
-  taskReminders: true, renewals: true, briefing: true, weeklyReview: true, quietHours: { start: "23:00", end: "07:00" },
+  taskReminders: true, renewals: true, briefing: true, weeklyReview: true, aiSummary: false, quietHours: { start: "23:00", end: "07:00" },
 };
 
 export const SettingsSchema = z.object({

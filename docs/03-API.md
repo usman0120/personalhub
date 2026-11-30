@@ -86,6 +86,17 @@ Settings › AI "Test all tasks" calls it once per task.
 Lists model ids the stored key can use for text generation → `{ models: string[] }`. Feeds the
 model picker in Settings › AI so retired or misspelled ids are caught before a task runs.
 
+### `POST /api/ai/write` — `idToken` (v1.1 §6.5)
+`{ itemId, action: improve|shorten|professional|translate|tasks|reply, text }` → `{ text }` or
+`{ tasks }`. A proposal only; nothing is written.
+
+### `POST /api/ai/embed`, `POST /api/ai/embed-query` — `idToken` (v1.1 §6.3)
+Embeds items (hash-cached, AI-off areas skipped) / a query or document text → `{ vector }`.
+
+### `POST /api/ai/digest` — `idToken` (v1.1 §6.7)
+`{ period: "day" | "week" }` → `{ text, ai: boolean, itemIds }`. Read-only; falls back to the
+deterministic paragraph (`ai: false`) when AI is off, fails or is over budget.
+
 ## Settings & secrets
 
 ### `PUT /api/settings/ai-key` — `idToken`

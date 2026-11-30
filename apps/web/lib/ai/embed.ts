@@ -55,12 +55,12 @@ export async function embedItems(uid: string, settings: Settings, items: Item[])
 }
 
 /** Query vector for semantic search / Assistant retrieval. */
-export async function embedQuery(uid: string, settings: Settings, text: string): Promise<number[]> {
+export async function embedQuery(uid: string, settings: Settings, text: string, kind: "query" | "document" = "query"): Promise<number[]> {
   await checkAiBudget(uid, settings);
   const { provider, model } = await resolveTask(uid, settings, "embed");
   if (!provider.embed) throw fail("AI_NOT_CONFIGURED", "This provider can't create embeddings");
   const started = Date.now();
-  const { vectors, usage } = await provider.embed([text.slice(0, 2000)], model, "query");
+  const { vectors, usage } = await provider.embed([text.slice(0, 2000)], model, kind);
   await recordUsage(uid, "embed", provider.id, usage, Date.now() - started);
   return vectors[0]!;
 }

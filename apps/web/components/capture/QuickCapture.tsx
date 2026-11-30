@@ -14,6 +14,7 @@ import { saveQuickAdd } from "./quickAdd";
 import { createItem, updateItem } from "@/lib/data/repos";
 import { checkFile, uploadedMeta } from "@/lib/files/upload";
 import { filesFromEvent, uploadWithToast } from "@/components/item/Attachments";
+import { warnIfDuplicate } from "@/lib/ai/duplicates";
 
 /**
  * Pasted/dropped files (§3.4): one image → an image item; anything else → a note with attachments.
@@ -50,6 +51,7 @@ export function QuickCaptureBox({ autoFocus, initial = "", onSaved, className }:
   const [saving, setSaving] = useState(false);
   const settings = useSettings();
   const areas = useAreas();
+  const { openItem } = useUi();
   const ref = useRef<HTMLTextAreaElement>(null);
   const type = useMemo(() => (text.trim() ? parseQuickAdd(text).type : null), [text]);
   useEffect(() => {
@@ -62,6 +64,7 @@ export function QuickCaptureBox({ autoFocus, initial = "", onSaved, className }:
     try {
       const r = await saveQuickAdd(text, { areas, aiOnCapture: settings.ai.enabled && settings.ai.suggestOnCapture, defaultAreaId: settings.defaultAreaId });
       toast.success(r.duplicate ? "Already saved — note added" : `${TYPE_META[r.kind as keyof typeof TYPE_META]?.label ?? "Item"} saved${r.kind === "task" ? "" : " to Inbox"}`);
+      if (!r.duplicate && r.kind !== "task" && settings.ai.enabled) void warnIfDuplicate(r.id, parseQuickAdd(text).text, openItem);
       setText("");
       onSaved?.();
     } catch (e) {

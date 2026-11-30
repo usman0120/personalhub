@@ -62,3 +62,8 @@ Add questions/assumptions here while building.
     "Key-point notes".
 28. **Undo** restores the values from before Smart capture ran. If the note was edited after that, Undo
     also reverts those edits to the note (simple and predictable; the note is visible before clicking).
+29. **Duplicate warning** runs only after Quick capture (where the text is known at once), not after
+    extension or share captures. Those still merge same-URL duplicates on save.
+30. **AI digest** (§6.7) uses the `summarize` task model; the briefing summary is opt-in (off by default)
+    because it costs one AI request a day. The weekly review AI paragraph is written on request, not
+    stored.

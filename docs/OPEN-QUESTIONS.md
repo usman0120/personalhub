@@ -78,3 +78,10 @@ Add questions/assumptions here while building.
     review) and `G S` (Settings) were added, since they cost nothing.
 34. **44 px targets** are met by enlarging the hit area on touch screens (`pointer: coarse`) rather than
     making every button taller, which keeps the desktop density.
+35. **Help content is Markdown, not MDX.** MDX would add new dependencies (`@next/mdx`/`@mdx-js`), which
+    aren't pre-approved. The topics need no components, and the one generated page (Keyboard
+    shortcuts) appends the registry list in code. Rendering reuses `react-markdown` + `remark-gfm`.
+36. **Notifications help** describes the Vercel daily run plus in-app exact reminders instead of the
+    cron-job.org setup in the spec, per the owner's decision not to use an external scheduler.
+37. **`note:` prefix** (Help topic 2) is now stripped like `idea:`, and Library search accepts `type:` as
+    an alias of `kind:` (Help topic 4). `has:file` and `has:attachment` are aliases of `has:files`.

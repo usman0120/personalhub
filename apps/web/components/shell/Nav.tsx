@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bot, Briefcase, CalendarCheck, CheckSquare, FolderKanban, Home, Inbox, KeyRound, Library, LogOut, Menu as MenuIcon, Moon, Plus, Search,
+  Bot, Briefcase, CalendarCheck, HelpCircle, CheckSquare, FolderKanban, Home, Inbox, KeyRound, Library, LogOut, Menu as MenuIcon, Moon, Plus, Search,
   Settings, Sun, Trash2, Upload,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -30,6 +30,7 @@ const SECONDARY = [
   { href: "/import", label: "Import", icon: Upload },
   { href: "/trash", label: "Trash", icon: Trash2 },
   { href: "/settings/general", label: "Settings", icon: Settings },
+  { href: "/help", label: "Help", icon: HelpCircle },
 ];
 
 function useInboxCount() {

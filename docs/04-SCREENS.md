@@ -195,3 +195,22 @@ Deleted items/projects/tasks/accounts for 30 days; restore; delete forever; empt
   visible. Muted text is at least 4.5:1 in both themes.
 - **Backups.** Settings › Data › Automatic backups (list, Back up now, Preview restore). Every
   restore shows a dry-run preview first.
+
+## 16. Help center (`/help`, v1.1 §7)
+
+- **Layout:** topics nav (a picker on mobile), search over every section (MiniSearch in the browser),
+  the topic, "On this page" anchors, and previous/next links.
+- **Content:** `apps/web/content/help/<slug>.md`, one file per topic in `lib/help/topics.ts`,
+  versioned with the app. Pages are statically generated at build time.
+- **Entry points:**
+  - sidebar **Help**
+  - `G ?`
+  - the `?` sheet's link
+  - Ctrl+K "Help: …" (typing "help" lists every topic)
+  - "Learn more about …" on every Settings page
+  - "How this works" on empty states
+- **Old or short links** (`/help/search`, `/help/tasks`…) redirect to their topic (`HELP_ALIASES`).
+- **Keyboard shortcuts topic:** generated from the keybinding registry
+  (`packages/shared/src/shortcuts.ts`). The same registry drives the `?` sheet, `G` navigation and the
+  Inbox key handler. A unit test fails if a shortcut has no help text; another checks that topics,
+  files, aliases and in-app help links all match.

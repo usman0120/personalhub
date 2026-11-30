@@ -3,7 +3,7 @@ import type { Item } from "./schemas/entities";
 
 /**
  * Library search operators (v1.1 §8.4). Everything that isn't an operator stays free text.
- *   tag:career  kind:link  area:dev  domain:github.com  is:pinned|inbox|archived|unread
+ *   tag:career  kind:link (or type:link)  area:dev  domain:github.com  is:pinned|inbox|archived|unread
  *   has:files|note|url|image  before:2026-11-01  after:2026-10-01  -tag:x (exclude)
  * Area matches by id or by name (case-insensitive, spaces as hyphens).
  */
@@ -20,7 +20,7 @@ export interface SearchOps {
   after?: number;
 }
 
-const KNOWN = new Set(["tag", "kind", "area", "domain", "is", "has", "before", "after"]);
+const KNOWN = new Set(["tag", "kind", "type", "area", "domain", "is", "has", "before", "after"]);
 
 export function parseSearchOps(q: string): SearchOps {
   const ops: SearchOps = { text: "", tags: [], notTags: [], kinds: [], areas: [], domains: [], is: [], has: [] };
@@ -35,7 +35,7 @@ export function parseSearchOps(q: string): SearchOps {
     const neg = m[1] === "-";
     const value = m[3]!.replace(/^"|"$/g, "").toLowerCase();
     if (key === "tag") (neg ? ops.notTags : ops.tags).push(value.replace(/^#/, ""));
-    else if (key === "kind") {
+    else if (key === "kind" || key === "type") {
       if ((ITEM_KINDS as readonly string[]).includes(value)) ops.kinds.push(value as Item["kind"]);
     } else if (key === "area") ops.areas.push(value.replace(/\s+/g, "-"));
     else if (key === "domain") ops.domains.push(value.replace(/^www\./, ""));

@@ -5,9 +5,10 @@ import { Dialog as D } from "radix-ui";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Bot, Briefcase, CalendarCheck, CheckSquare, ClipboardPaste, FileText, FolderKanban, Home, Inbox, KeyRound, Library, Plus, Settings, Trash2, Upload,
+  Bot, Briefcase, CalendarCheck, HelpCircle, CheckSquare, ClipboardPaste, FileText, FolderKanban, Home, Inbox, KeyRound, Library, Plus, Settings, Trash2, Upload,
 } from "lucide-react";
 import { useSearchIndex } from "@/lib/search";
+import { HELP_TOPICS } from "@/lib/help/topics";
 import { useUi } from "./UiProvider";
 
 const NAV = [
@@ -23,7 +24,14 @@ const NAV = [
   { label: "Import", href: "/import", icon: Upload },
   { label: "Trash", href: "/trash", icon: Trash2 },
   { label: "Settings", href: "/settings/general", icon: Settings },
+  { label: "Help", href: "/help", icon: HelpCircle },
 ];
+
+/** "Help: …" entries: every topic for "help", otherwise topics whose title or summary match. */
+const helpMatches = (q: string) => {
+  const s = q.trim().toLowerCase().replace(/^help:?\s*/, "");
+  return HELP_TOPICS.filter((t) => !s || `${t.title} ${t.summary}`.toLowerCase().includes(s)).slice(0, s ? 4 : 18);
+};
 
 const TYPE_LABEL = { item: "Item", project: "Project", task: "Task", account: "Account" } as const;
 
@@ -112,6 +120,15 @@ export function CommandPalette() {
                   </Command.Item>
                 ))}
               </Command.Group>
+              {q.trim().length > 1 ? (
+                <Command.Group heading="Help" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted-foreground">
+                  {helpMatches(q).map((t) => (
+                    <Command.Item key={t.slug} value={`help:${t.slug}`} className={item} onSelect={() => go(`/help/${t.slug}`)}>
+                      <HelpCircle /> Help: {t.title}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              ) : null}
               {!q ? (
                 <div className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[11px] text-muted-foreground">
                   <Plus className="size-3" /> Press N anywhere to capture

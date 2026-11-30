@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Archive, Bookmark, Check, CheckCheck, Inbox as InboxIcon, Pause, Play, Sparkles, Trash2, X } from "lucide-react";
-import { PLATFORM_LABELS, type Item } from "@personalhub/shared";
+import { PLATFORM_LABELS, type Item, shortcutsIn } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { useAreaMap, useItems } from "@/lib/data/hooks";
 import { useCollection } from "@/lib/data/store";
@@ -18,6 +18,8 @@ import { AiBadge, AreaChip, ItemIcon, itemSubtitle } from "@/components/item/bit
 import { isTypingTarget, toastError } from "@/lib/ui";
 import { Button, cn, Kbd, Select } from "@/components/ui/primitives";
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/ui/states";
+
+const INBOX_KEYS = new Map(shortcutsIn("inbox").map((s) => [s.key!, s.id]));
 
 function useBatchAi() {
   const [state, setState] = useState<{ total: number; done: number; running: boolean; waitUntil?: number } | null>(null);
@@ -141,20 +143,22 @@ function InboxScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("[role=dialog]")) return;
       const k = e.key.toLowerCase();
-      const map: Record<string, () => void> = {
-        a: () => void act("accept"),
-        k: () => void act("keep"),
-        r: () => void act("archive"),
-        d: () => void act("delete"),
-        s: () => void act("ai"),
-        e: () => active && openItem(active.id),
-        j: () => setActiveId(list[Math.min(activeIndex + 1, list.length - 1)]?.id ?? null),
-        arrowdown: () => setActiveId(list[Math.min(activeIndex + 1, list.length - 1)]?.id ?? null),
-        arrowup: () => setActiveId(list[Math.max(activeIndex - 1, 0)]?.id ?? null),
-        escape: () => setSelected(new Set()),
-        x: () => active && setSelected((s) => { const n = new Set(s); if (n.has(active.id)) n.delete(active.id); else n.add(active.id); return n; }),
+      // Keys come from the shared registry (packages/shared/src/shortcuts.ts), which also feeds Help.
+      const handlers: Record<string, () => void> = {
+        "inbox-accept": () => void act("accept"),
+        "inbox-keep": () => void act("keep"),
+        "inbox-archive": () => void act("archive"),
+        "inbox-delete": () => void act("delete"),
+        "inbox-ai": () => void act("ai"),
+        "inbox-open": () => active && openItem(active.id),
+        "inbox-next": () => setActiveId(list[Math.min(activeIndex + 1, list.length - 1)]?.id ?? null),
+        "inbox-down": () => setActiveId(list[Math.min(activeIndex + 1, list.length - 1)]?.id ?? null),
+        "inbox-up": () => setActiveId(list[Math.max(activeIndex - 1, 0)]?.id ?? null),
+        "inbox-clear": () => setSelected(new Set()),
+        "inbox-select": () => active && setSelected((s) => { const n = new Set(s); if (n.has(active.id)) n.delete(active.id); else n.add(active.id); return n; }),
       };
-      const fn = map[k];
+      const id = INBOX_KEYS.get(k);
+      const fn = id ? handlers[id] : undefined;
       if (fn) {
         e.preventDefault();
         fn();

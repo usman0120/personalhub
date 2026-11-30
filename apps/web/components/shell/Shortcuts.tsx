@@ -3,54 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SHORTCUT_SCOPES, SHORTCUTS, shortcutsIn, type Shortcut } from "@personalhub/shared";
 import { isTypingTarget } from "@/lib/ui";
 import { Kbd } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
 
-/** `G` then a letter (§8.4). Exported for the shortcuts sheet and the Help center. */
-export const GO_KEYS: Array<{ key: string; href: string; label: string }> = [
-  { key: "h", href: "/", label: "Home" },
-  { key: "i", href: "/inbox", label: "Inbox" },
-  { key: "l", href: "/library", label: "Library" },
-  { key: "p", href: "/projects", label: "Projects" },
-  { key: "t", href: "/tasks", label: "Tasks" },
-  { key: "o", href: "/opportunities", label: "Opportunities" },
-  { key: "a", href: "/assistant", label: "Assistant" },
-  { key: "r", href: "/review", label: "Weekly review" },
-  { key: "s", href: "/settings/general", label: "Settings" },
-];
+/** The registry rendered as grouped lists (used by the `?` sheet and Help › Keyboard shortcuts). */
+export function ShortcutList({ scopes = Object.keys(SHORTCUT_SCOPES) as Shortcut["scope"][] }: { scopes?: Shortcut["scope"][] }) {
+  return (
+    <div className="space-y-4">
+      {scopes.map((scope) => (
+        <section key={scope} aria-label={SHORTCUT_SCOPES[scope]}>
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground uppercase">{SHORTCUT_SCOPES[scope]}</h3>
+          <ul className="divide-y text-[13px]">
+            {shortcutsIn(scope).map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-1.5">
+                <span>{s.help}</span>
+                <span className="flex shrink-0 gap-1">{s.keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
 
-export const SHORTCUT_GROUPS: Array<{ title: string; rows: Array<{ keys: string[]; label: string }> }> = [
-  {
-    title: "Anywhere",
-    rows: [
-      { keys: ["Ctrl", "K"], label: "Search and commands" },
-      { keys: ["N"], label: "Quick capture" },
-      { keys: ["?"], label: "This list of shortcuts" },
-      ...GO_KEYS.map((g) => ({ keys: ["G", g.key.toUpperCase()], label: `Go to ${g.label}` })),
-    ],
-  },
-  {
-    title: "Inbox",
-    rows: [
-      { keys: ["J"], label: "Next item" },
-      { keys: ["E"], label: "Open the item" },
-      { keys: ["X"], label: "Select the item" },
-      { keys: ["K"], label: "Keep" },
-      { keys: ["A"], label: "Accept all suggestions" },
-      { keys: ["R"], label: "Archive" },
-      { keys: ["D"], label: "Delete" },
-      { keys: ["S"], label: "Ask AI" },
-    ],
-  },
-  {
-    title: "Library",
-    rows: [
-      { keys: ["Shift", "Click"], label: "Select a range" },
-      { keys: ["tag:", "kind:", "area:", "has:files"], label: "Search operators" },
-    ],
-  },
-];
+const GO = SHORTCUTS.filter((s) => s.scope === "go");
 
 /** Global `?` sheet and `G` + letter navigation. Ignored while typing or when a dialog is open. */
 export function Shortcuts() {
@@ -60,23 +39,23 @@ export function Shortcuts() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "?") {
-        e.preventDefault();
-        setOpen((v) => !v);
-        return;
-      }
-      if (document.querySelector("[role=dialog]")) return;
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift") return;
       const k = e.key.toLowerCase();
       if (pendingG.current && Date.now() - pendingG.current < 1200) {
         pendingG.current = 0;
         // Whatever follows G is consumed, so "G then D" never deletes on the Inbox.
         e.preventDefault();
         e.stopImmediatePropagation();
-        const go = GO_KEYS.find((g) => g.key === k);
-        if (go) router.push(go.href);
+        const go = GO.find((g) => g.key === k);
+        if (go?.href) router.push(go.href);
         return;
       }
+      if (e.key === "?") {
+        e.preventDefault();
+        setOpen((v) => !v);
+        return;
+      }
+      if (document.querySelector("[role=dialog]")) return;
       if (k === "g" && !e.shiftKey) pendingG.current = Date.now();
     };
     // Capture phase so "G then I" isn't also read by page shortcuts (e.g. Inbox keys).
@@ -86,22 +65,10 @@ export function Shortcuts() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen} title="Keyboard shortcuts" description="Press ? anywhere to open this list.">
-      <div className="space-y-4">
-        {SHORTCUT_GROUPS.map((g) => (
-          <section key={g.title} aria-label={g.title}>
-            <h3 className="mb-1 text-xs font-medium text-muted-foreground uppercase">{g.title}</h3>
-            <ul className="divide-y text-[13px]">
-              {g.rows.map((r) => (
-                <li key={r.label} className="flex items-center justify-between gap-3 py-1.5">
-                  <span>{r.label}</span>
-                  <span className="flex shrink-0 gap-1">{r.keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <p className="text-[12px] text-muted-foreground">More in <Link href="/help" className="underline underline-offset-2" onClick={() => setOpen(false)}>Help</Link>.</p>
-      </div>
+      <ShortcutList scopes={["global", "go", "inbox", "library"]} />
+      <p className="mt-4 text-[12px] text-muted-foreground">
+        More in <Link href="/help/shortcuts" className="underline underline-offset-2" onClick={() => setOpen(false)}>Help › Keyboard shortcuts</Link>.
+      </p>
     </Dialog>
   );
 }

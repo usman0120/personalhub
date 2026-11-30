@@ -98,7 +98,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   };
 }
 
-/** Quick capture parser: URL → link; `[]`/`todo:` → task; `idea:` → idea; else note. */
+/** Quick capture parser: URL → link; `[]`/`todo:` → task; `idea:` → idea; `note:` or anything else → note. */
 export function parseQuickAdd(input: string, now: Date = new Date()): QuickAddResult {
   const raw = input.trim();
   const lower = raw.toLowerCase();
@@ -113,6 +113,8 @@ export function parseQuickAdd(input: string, now: Date = new Date()): QuickAddRe
   let body = raw;
   if (lower.startsWith("idea:")) {
     type = "idea";
+    body = raw.slice(5).trim();
+  } else if (lower.startsWith("note:")) {
     body = raw.slice(5).trim();
   }
 

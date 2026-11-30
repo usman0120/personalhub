@@ -14,4 +14,5 @@ export * from "./notify";
 export * from "./similar";
 export * from "./diff";
 export * from "./searchOps";
+export * from "./shortcuts";
 export * from "./digest";

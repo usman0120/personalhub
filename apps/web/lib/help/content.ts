@@ -1,0 +1,36 @@
+import "server-only";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { HELP_TOPICS, type HelpTopic } from "./topics";
+
+export interface HelpSection { topic: string; topicTitle: string; heading: string; anchor: string; text: string }
+
+const DIR = path.join(process.cwd(), "content", "help");
+
+export const anchorOf = (heading: string) =>
+  heading.toLowerCase().replace(/[`*_]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
+/** Markdown body of a topic (read at build time; the help pages are statically generated). */
+export function helpBody(slug: string): string {
+  return readFileSync(path.join(DIR, `${slug}.md`), "utf8");
+}
+
+/** `##` headings of a topic, for "On this page". */
+export function helpHeadings(body: string): Array<{ heading: string; anchor: string }> {
+  return [...body.matchAll(/^## (.+)$/gm)].map((m) => ({ heading: m[1]!.trim(), anchor: anchorOf(m[1]!.trim()) }));
+}
+
+/** Every topic split at `##` headings: the search index for the Help center (MiniSearch, client). */
+export function helpSections(topics: HelpTopic[] = HELP_TOPICS): HelpSection[] {
+  const out: HelpSection[] = [];
+  for (const t of topics) {
+    const body = helpBody(t.slug);
+    const parts = body.split(/^## /m);
+    out.push({ topic: t.slug, topicTitle: t.title, heading: t.title, anchor: "", text: `${t.summary}\n${parts[0] ?? ""}` });
+    for (const part of parts.slice(1)) {
+      const [heading = "", ...rest] = part.split("\n");
+      out.push({ topic: t.slug, topicTitle: t.title, heading: heading.trim(), anchor: anchorOf(heading.trim()), text: rest.join("\n") });
+    }
+  }
+  return out;
+}

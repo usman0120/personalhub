@@ -407,3 +407,28 @@ describe("library search operators (v1.1 §8.4)", () => {
     expect(matchesOps(base, parseSearchOps("kind:note"), name)).toBe(false);
   });
 });
+
+import { SHORTCUT_SCOPES, SHORTCUTS } from "./shortcuts";
+describe("keybinding registry (v1.1 §7)", () => {
+  it("every shortcut has keys, a scope with a heading and help text", () => {
+    for (const s of SHORTCUTS) {
+      expect(s.keys.length, s.id).toBeGreaterThan(0);
+      expect(s.help.trim().length, `${s.id} has no help text`).toBeGreaterThan(5);
+      expect(SHORTCUT_SCOPES[s.scope], s.id).toBeTruthy();
+    }
+    expect(new Set(SHORTCUTS.map((s) => s.id)).size).toBe(SHORTCUTS.length);
+  });
+  it("go and inbox shortcuts carry the key their handler listens for, without clashes", () => {
+    for (const scope of ["go", "inbox"] as const) {
+      const keys = SHORTCUTS.filter((s) => s.scope === scope).map((s) => s.key);
+      expect(keys.every(Boolean), scope).toBe(true);
+      expect(new Set(keys).size, scope).toBe(keys.length);
+    }
+    expect(SHORTCUTS.filter((s) => s.scope === "go").every((s) => s.href?.startsWith("/"))).toBe(true);
+  });
+  it("note: prefix is stripped and type: is an alias of kind:", () => {
+    expect(parseQuickAdd("note: buy milk #home").title).toBe("buy milk");
+    expect(parseQuickAdd("note: buy milk").type).toBe("note");
+    expect(parseSearchOps("type:idea").kinds).toEqual(["idea"]);
+  });
+});

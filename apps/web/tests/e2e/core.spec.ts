@@ -57,7 +57,7 @@ test("accounts secret guard blocks passwords", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
-const A11Y_PATHS = ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts", "/opportunities", "/review", "/trash", "/import", "/settings/general"];
+const A11Y_PATHS = ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts", "/opportunities", "/review", "/trash", "/import", "/settings/general", "/help", "/help/capture"];
 // §8.4: the main screens are also checked in the dark theme (muted text contrast ≥ 4.5:1).
 for (const [path, dark] of [...A11Y_PATHS.map((p) => [p, false] as const), ...["/", "/library", "/settings/general"].map((p) => [p, true] as const)]) {
   test(`a11y: ${path}${dark ? " (dark)" : ""}`, async ({ page }) => {
@@ -143,4 +143,35 @@ test("library: search operators, Has files filter and shift-click range selectio
   await boxes.nth(2).locator("..").click({ modifiers: ["Shift"] });
   await expect(page.getByText("3 selected")).toBeVisible();
   await page.getByRole("button", { name: "Clear" }).click();
+});
+
+test("Help center: topics, search, aliases, generated shortcuts and Ctrl+K entries (§7)", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "Ctrl+K and the topic sidebar are desktop UI");
+  await signIn(page);
+  await page.getByRole("link", { name: "Help" }).first().click();
+  await expect(page.getByRole("heading", { name: "Topics" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("navigation", { name: "Help topics" }).getByRole("link")).toHaveCount(18);
+
+  await page.getByRole("textbox", { name: "Search help" }).fill("recovery codes");
+  const results = page.getByRole("region", { name: "Help search results" });
+  await results.getByRole("link", { name: /Two-factor sign-in/ }).click();
+  await expect(page).toHaveURL(/\/help\/security/);
+  await expect(page.getByRole("heading", { name: "Security", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toContainText("Two-factor sign-in");
+
+  // Empty-state alias links land on the real topic.
+  await page.goto("/help/search");
+  await expect(page).toHaveURL(/\/help\/library$/);
+  await expect(page.getByRole("cell", { name: "has:", exact: true })).toBeVisible();
+
+  // The shortcuts topic is generated from the registry.
+  await page.goto("/help/shortcuts");
+  await expect(page.getByRole("region", { name: "Inbox" })).toContainText("Archive");
+  await expect(page.getByRole("region", { name: "Chrome extension" })).toContainText("Alt");
+
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("reminders");
+  await expect(page.getByRole("option", { name: /Help: Notifications/ })).toBeVisible();
+  await page.getByRole("option", { name: /Help: Notifications/ }).click();
+  await expect(page).toHaveURL(/\/help\/notifications$/);
 });

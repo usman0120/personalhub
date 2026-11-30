@@ -42,12 +42,12 @@ function ProjectsScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader title="Projects" actions={<Button size="sm" variant="primary" onClick={() => setOpen(true)}><Plus /> New project</Button>} />
+      <PageHeader title="Projects" subtitle="A few active projects, each with a goal and a clear done-when." actions={<Button size="sm" variant="primary" onClick={() => setOpen(true)}><Plus /> New project</Button>} />
       {active > 2 ? (
         <div className="flex items-center gap-2 border-b bg-warning/10 px-4 py-2 text-[13px] md:px-6"><AlertTriangle className="size-4 text-warning" /> {active} active projects. Focus beats breadth — pause what can wait.</div>
       ) : null}
       {!loaded ? <ListSkeleton /> : !docs.length ? (
-        <EmptyState icon={<FolderKanban />} title="No projects yet" description="Projects group tasks, links and decisions." action={<Button size="sm" variant="primary" onClick={() => setOpen(true)}>New project</Button>} />
+        <EmptyState icon={<FolderKanban />} title="No projects yet" help="projects" description="Projects group tasks, links and decisions." action={<Button size="sm" variant="primary" onClick={() => setOpen(true)}>New project</Button>} />
       ) : (
         <div className="space-y-6 px-4 py-5 md:px-6">
           {GROUPS.map((g) => {

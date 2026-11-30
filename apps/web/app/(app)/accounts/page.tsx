@@ -87,7 +87,7 @@ function AccountsScreen() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader title="Accounts" actions={<Button size="sm" variant="primary" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus /> Add account</Button>} />
+      <PageHeader title="Accounts" subtitle="Where each account lives and how you sign in. Never passwords or codes." actions={<Button size="sm" variant="primary" onClick={() => { setEditing(null); setFormOpen(true); }}><Plus /> Add account</Button>} />
       <div className="flex items-center gap-2 border-b bg-surface px-4 py-2 text-[12.5px] text-muted-foreground md:px-6">
         <ShieldCheck className="size-4 shrink-0" /> Metadata only. Passwords, 2FA secrets and recovery codes belong in your password manager.
       </div>
@@ -105,7 +105,7 @@ function AccountsScreen() {
       </div>
 
       {!loaded ? <ListSkeleton /> : !docs.length ? (
-        <EmptyState icon={<KeyRound />} title="No accounts yet" description="Track which email and sign-in method each service uses, 2FA, renewals and costs." action={<Button size="sm" variant="primary" onClick={() => setFormOpen(true)}>Add account</Button>} />
+        <EmptyState icon={<KeyRound />} title="No accounts yet" help="accounts" description="Track which email and sign-in method each service uses, 2FA, renewals and costs." action={<Button size="sm" variant="primary" onClick={() => setFormOpen(true)}>Add account</Button>} />
       ) : !list.length ? <EmptyState title="No accounts match these filters" /> : (
         <>
           <div className="hidden overflow-x-auto md:block">

@@ -202,6 +202,7 @@ function AssistantScreen() {
         className="flex-1"
         icon={<Bot />}
         title="Assistant needs an AI provider"
+        help="ai"
         description="Add a free API key (Gemini, Groq, OpenRouter…) and pick a chat model. The assistant only proposes actions; you decide."
         action={<Link href="/settings/ai"><Button variant="primary" size="sm">Open Settings › AI</Button></Link>}
       />

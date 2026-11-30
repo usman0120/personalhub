@@ -31,7 +31,10 @@ test("track an internship: kind, deadline, status groups", async ({ page }) => {
   await opp.getByLabel("Deadline").fill(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
   await expect(opp.getByLabel("Organisation")).toHaveValue("Acme Labs");
 
-  await page.goto("/opportunities");
+  await page.getByRole("dialog", { name: "Item" }).getByRole("button", { name: "Close" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Item" })).toHaveCount(0);
+  // In-app navigation: a full reload could drop the not-yet-sent write (memory cache in test browsers).
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/opportunities"]').click();
   const saved = page.getByRole("region", { name: "Saved" });
   const row = saved.getByRole("listitem").filter({ hasText: title });
   await expect(row).toContainText("Acme Labs");

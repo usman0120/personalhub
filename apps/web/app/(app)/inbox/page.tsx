@@ -198,7 +198,7 @@ function InboxScreen() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Inbox"
-        subtitle={list.length ? `${list.length} to triage` : undefined}
+        subtitle={`New captures to keep, archive or delete${list.length ? ` · ${list.length} to triage` : ""}`}
         actions={
           settings.ai.enabled && list.length ? (
             <Button size="sm" variant="outline" disabled={batch.state?.running} onClick={() => batch.start(list.filter((i) => i.ai.status === "none" || i.ai.status === "error").map((i) => i.id))}>
@@ -248,7 +248,7 @@ function InboxScreen() {
       ) : null}
 
       {error ? <ErrorState message={error.message} onRetry={() => location.reload()} /> : !loaded ? <ListSkeleton /> : !list.length ? (
-        <EmptyState icon={<InboxIcon />} title="Inbox zero." description="Captured things land here." />
+        <EmptyState icon={<InboxIcon />} title="Inbox zero." help="inbox" description="Captured things land here." />
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* List (desktop) */}

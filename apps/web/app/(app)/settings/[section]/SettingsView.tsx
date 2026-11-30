@@ -30,7 +30,7 @@ export function SettingsView({ section: key }: { section: SettingsSection }) {
   const { C } = SECTIONS[key];
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" subtitle="Preferences, AI, capture, storage, security and your data." />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <nav className="scrollbar-thin flex shrink-0 gap-1 overflow-x-auto border-b px-4 py-2 md:w-48 md:flex-col md:border-r md:border-b-0 md:px-2 md:py-3" aria-label="Settings sections">
           {Object.entries(SECTIONS).map(([k, v]) => (

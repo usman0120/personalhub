@@ -386,3 +386,24 @@ describe("digest (v1.1 §6.7)", () => {
   });
 });
 
+import { hasOps, matchesOps, parseSearchOps } from "./searchOps";
+describe("library search operators (v1.1 §8.4)", () => {
+  const base = { id: "1", title: "T", kind: "link", status: "library", tags: ["career", "remote"], areaId: "dev", domain: "www.github.com", url: "https://github.com", note: "", pinned: false, capturedAt: Date.parse("2026-10-15"), isDeleted: false } as never;
+  it("parses operators and keeps free text", () => {
+    const o = parseSearchOps('react tag:career -tag:old kind:link area:"dev resources" has:file is:pinned before:2026-11-01 hooks foo:bar');
+    expect(o.text).toBe("react hooks foo:bar");
+    expect(o).toMatchObject({ tags: ["career"], notTags: ["old"], kinds: ["link"], areas: ["dev-resources"], has: ["files"], is: ["pinned"] });
+    expect(o.before).toBe(Date.parse("2026-11-01"));
+    expect(hasOps(parseSearchOps("just words"))).toBe(false);
+  });
+  it("matches items by every operator", () => {
+    const name = () => "Dev Resources";
+    expect(matchesOps(base, parseSearchOps("tag:career domain:github.com area:dev"), name)).toBe(true);
+    expect(matchesOps(base, parseSearchOps("area:dev-res"), name)).toBe(true);
+    expect(matchesOps(base, parseSearchOps("-tag:remote"), name)).toBe(false);
+    expect(matchesOps(base, parseSearchOps("has:files"), name)).toBe(false);
+    expect(matchesOps({ ...(base as object), attachments: ["f1"], imageUrl: "https://x/y.png" } as never, parseSearchOps("has:files has:image"), name)).toBe(true);
+    expect(matchesOps(base, parseSearchOps("after:2026-11-01"), name)).toBe(false);
+    expect(matchesOps(base, parseSearchOps("kind:note"), name)).toBe(false);
+  });
+});

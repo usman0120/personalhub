@@ -16,6 +16,7 @@ import { EmbedQueue } from "@/components/shell/EmbedQueue";
 import { ListSkeleton } from "@/components/ui/states";
 
 // Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
+const Shortcuts = dynamic(() => import("@/components/shell/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
 const CommandPalette = dynamic(() => import("@/components/shell/CommandPalette").then((m) => m.CommandPalette), { ssr: false });
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -61,6 +62,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <BottomNav />
         <QuickCaptureDialog />
         <CommandPalette />
+        <Shortcuts />
         <ItemDrawer />
         <StepUpHost />
         <ReminderTicker />

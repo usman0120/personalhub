@@ -57,8 +57,11 @@ test("accounts secret guard blocks passwords", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
-for (const path of ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts", "/settings/general"]) {
-  test(`a11y: ${path}`, async ({ page }) => {
+const A11Y_PATHS = ["/", "/inbox", "/library", "/tasks", "/projects", "/accounts", "/opportunities", "/review", "/trash", "/import", "/settings/general"];
+// §8.4: the main screens are also checked in the dark theme (muted text contrast ≥ 4.5:1).
+for (const [path, dark] of [...A11Y_PATHS.map((p) => [p, false] as const), ...["/", "/library", "/settings/general"].map((p) => [p, true] as const)]) {
+  test(`a11y: ${path}${dark ? " (dark)" : ""}`, async ({ page }) => {
+    if (dark) await page.emulateMedia({ colorScheme: "dark" });
     await signIn(page);
     await page.goto(path);
     // Firestore keeps a live channel open, so "networkidle" never settles; wait for the page body.
@@ -95,4 +98,49 @@ test("background owner check failure signs out", async ({ page }) => {
   await page.reload();
   await expect(page).toHaveURL(/\/signin/, { timeout: 15_000 });
   await expect(page.getByText("belongs to someone else")).toBeVisible();
+});
+
+test("keyboard: ? opens the shortcuts sheet and G then L goes to the Library (§8.4)", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "keyboard shortcuts are a desktop feature");
+  await signIn(page);
+  await page.locator("main").click({ position: { x: 5, y: 5 } }); // focus out of Quick capture
+  await page.keyboard.press("Shift+?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Go to Opportunities")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press("g");
+  await page.keyboard.press("l");
+  await expect(page).toHaveURL(/\/library$/);
+  await page.keyboard.press("g");
+  await page.keyboard.press("t");
+  await expect(page).toHaveURL(/\/tasks$/);
+});
+
+test("library: search operators, Has files filter and shift-click range selection (§8.4)", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "range selection uses a mouse");
+  await signIn(page);
+  const tag = `ops${Date.now() % 1_000_000}`;
+  const box = page.getByRole("textbox", { name: "Quick capture" });
+  for (const n of [1, 2, 3, 4]) {
+    await box.fill(`Operator test ${n} #${tag}`);
+    await box.press("Enter");
+    await expect(page.getByText("Note saved to Inbox").first()).toBeVisible();
+  }
+  await page.getByRole("navigation", { name: "Main" }).locator('a[href="/library"]').click();
+  const search = page.getByRole("textbox", { name: "Search library" });
+  await search.fill(`tag:${tag} kind:note`);
+  const main = page.getByRole("main");
+  await expect(main.getByText(/^Operator test \d/)).toHaveCount(4, { timeout: 15_000 });
+  await search.fill(`tag:${tag} -tag:nothing has:files`);
+  await expect(main.getByText(/^Operator test \d/)).toHaveCount(0);
+  await search.fill(`tag:${tag}`);
+  await expect(main.getByText(/^Operator test \d/)).toHaveCount(4);
+  // Newest first: select row 1, shift-click row 3 → 3 selected.
+  const boxes = main.getByRole("checkbox", { name: /^Select Operator test/ });
+  await boxes.nth(0).locator("..").click();
+  await boxes.nth(2).locator("..").click({ modifiers: ["Shift"] });
+  await expect(page.getByText("3 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Clear" }).click();
 });

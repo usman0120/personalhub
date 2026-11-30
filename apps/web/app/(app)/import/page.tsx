@@ -23,11 +23,12 @@ const SOURCES: Array<{ id: Source; label: string; hint: string; accept: string; 
   { id: "json-backup", label: "PersonalHub backup", hint: "The .zip from Settings › Data", accept: ".zip", icon: FileJson },
 ];
 
-function StepDot({ n, label, step }: { n: number; label: string; step: number }) {
+function StepDot({ n, label, step, last }: { n: number; label: string; step: number; last?: boolean }) {
   return (
-    <li className={cn("flex items-center gap-2 text-[13px]", step >= n ? "text-foreground" : "text-muted-foreground")}>
+    <li className={cn("flex items-center gap-2 text-[13px]", !last && "flex-1", step >= n ? "text-foreground" : "text-muted-foreground")} aria-current={step === n ? "step" : undefined}>
       <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px]", step > n ? "bg-primary text-primary-foreground" : step === n ? "border-2 border-primary" : "border")}>{step > n ? "✓" : n}</span>
       <span className="hidden sm:inline">{label}</span>
+      {last ? null : <span aria-hidden className="ml-2 h-px flex-1 bg-border" />}
     </li>
   );
 }
@@ -144,10 +145,10 @@ export default function ImportPage() {
       <PageHeader title="Import" subtitle="Bring bookmarks into your Inbox, then triage with the keyboard." />
       <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6">
         <ol className="flex items-center gap-4">
-          <StepDot n={1} label="Choose source" step={step} /><span className="h-px flex-1 bg-border" />
-          <StepDot n={2} label="Preview" step={step} /><span className="h-px flex-1 bg-border" />
-          <StepDot n={3} label="Import" step={step} /><span className="h-px flex-1 bg-border" />
-          <StepDot n={4} label="Review" step={step} />
+          <StepDot n={1} label="Choose source" step={step} />
+          <StepDot n={2} label="Preview" step={step} />
+          <StepDot n={3} label="Import" step={step} />
+          <StepDot n={4} label="Review" step={step} last />
         </ol>
 
         {step === 1 ? (

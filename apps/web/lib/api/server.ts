@@ -100,6 +100,9 @@ export async function authenticate(req: Request, modes: AuthMode[], opts: AuthOp
 
 /** Fixed-window per-uid rate limit stored in `rateLimits/{uid}_{bucket}_{window}`. */
 export async function rateLimit(uid: string, bucket: string, limit: number, windowSec = 60): Promise<void> {
+  // The e2e suite signs in and calls the API far faster than one person; against the local emulators
+  // only (never a production build) every limit is 10× higher.
+  if (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_USE_EMULATORS === "1") limit *= 10;
   const windowId = Math.floor(Date.now() / (windowSec * 1000));
   const ref = adminDb().collection("rateLimits").doc(`${uid}_${bucket}_${windowId}`);
   // Atomic increment + read instead of a transaction: parallel requests (page load fires several)

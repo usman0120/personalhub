@@ -165,6 +165,8 @@ export const LibraryFilterSchema = z.object({
   from: z.number().optional(),
   to: z.number().optional(),
   hasNote: z.boolean().optional(),
+  /** v1.1 §8.4: items with R2 attachments. */
+  hasFiles: z.boolean().optional(),
   pinned: z.boolean().optional(),
   sort: z.enum(["newest", "oldest", "title", "updated"]).optional(),
 });

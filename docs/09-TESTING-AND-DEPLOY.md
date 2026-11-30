@@ -17,6 +17,18 @@ Fixtures: `fixtures/bookmarks-chrome.html` (≈ 500 links, nested folders, dupli
 Coverage target: 90% lines for `packages/shared` and `lib/{crypto,unfurl,auth,ai}`;
 no global target for UI.
 
+**v1.1 e2e layout** (`apps/web/playwright.config.ts`). `desktop` and `mobile` run in parallel. Specs that
+change shared owner state then run as serial projects: files (+ extension) → notifications → ai →
+opportunities → security. Security runs last because it revokes sessions.
+
+- **Rate limits.** Against the local emulators only (`NEXT_PUBLIC_USE_EMULATORS=1`, non-production
+  builds) every per-account limit is 10× higher, because the suite signs in and calls the API far
+  faster than one person. Production limits are unchanged.
+- **Writes before navigation.** Test browsers use Firestore's memory cache. After a write, navigate
+  in-app or wait until the value is visibly saved; a full `page.goto` can drop the pending write.
+- **Emulator restarts** reset the owner's settings (storage mode, AI). Specs set what they need
+  themselves.
+
 ## 2. Environments
 
 | Env | Firebase | Vercel | AI |

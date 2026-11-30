@@ -1,15 +1,15 @@
 "use client";
 
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import {
-  Archive, BookmarkPlus, FolderInput, LayoutGrid, Library as LibraryIcon, List, Search, SlidersHorizontal, Sparkles, Tag, Trash2, X,
+  Archive, BookmarkPlus, Plus, FolderInput, LayoutGrid, Library as LibraryIcon, List, Search, SlidersHorizontal, Sparkles, Tag, Trash2, X,
 } from "lucide-react";
 import {
-  ITEM_KINDS, PLATFORM_LABELS, shortId, type Item, type LibraryFilter, type Platform,
+  hasOps, ITEM_KINDS, matchesOps, parseSearchOps, PLATFORM_LABELS, shortId, type Item, type LibraryFilter, type Platform, type SearchOps,
 } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { useAreaMap, useAreas, useItems, useTags } from "@/lib/data/hooks";
@@ -18,6 +18,7 @@ import { addTags, moveToArea, requestSuggestion, setStatus, trashItems } from "@
 import { useItemSearch } from "@/lib/search";
 import { useUi } from "@/components/shell/UiProvider";
 import { ItemRow } from "@/components/item/ItemRow";
+import { FileImage } from "@/components/item/Attachments";
 import { AiBadge, AreaChip, ItemIcon, itemSubtitle, KIND_LABEL } from "@/components/item/bits";
 import { fromDateInput, relativeTime, toastError, toDateInput } from "@/lib/ui";
 import { Button, Checkbox, cn, Input, Select } from "@/components/ui/primitives";
@@ -26,9 +27,10 @@ import { EmptyState, ErrorState, ListSkeleton, PageHeader } from "@/components/u
 
 const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
 
-function applyFilter(items: Item[], f: LibraryFilter, hits: Set<string> | null): Item[] {
+function applyFilter(items: Item[], f: LibraryFilter, hits: Set<string> | null, ops?: SearchOps, areaName?: (id: string) => string | undefined): Item[] {
   const out = items.filter((i) => {
     if (hits && !hits.has(i.id)) return false;
+    if (ops && !matchesOps(i, ops, areaName)) return false;
     const status = f.status ?? "active";
     if (status === "active" && i.status === "archived") return false;
     if (status === "archived" && i.status !== "archived") return false;
@@ -39,6 +41,7 @@ function applyFilter(items: Item[], f: LibraryFilter, hits: Set<string> | null):
     if (f.from && i.capturedAt < f.from) return false;
     if (f.to && i.capturedAt > f.to) return false;
     if (f.hasNote && !i.note.trim()) return false;
+    if (f.hasFiles && !i.attachments?.length) return false;
     if (f.pinned && !i.pinned) return false;
     return true;
   });
@@ -50,6 +53,8 @@ function applyFilter(items: Item[], f: LibraryFilter, hits: Set<string> | null):
   return out;
 }
 
+const shiftRef = { current: false };
+
 function GridCard({ item, onOpen, selected, onSelect }: { item: Item; onOpen: () => void; selected: boolean; onSelect: (v: boolean) => void }) {
   const areas = useAreaMap();
   return (
@@ -58,10 +63,12 @@ function GridCard({ item, onOpen, selected, onSelect }: { item: Item; onOpen: ()
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
+        ) : item.attachments?.length ? (
+          <FileImage fileId={item.attachments[0]!} variant="thumb" className="size-full object-cover" />
         ) : (
           <div className="flex size-full items-center justify-center"><ItemIcon item={item} className="size-6 opacity-60" /></div>
         )}
-        <span className={cn("absolute top-2 left-2 rounded bg-background/90 p-0.5", !selected && "opacity-0 group-hover:opacity-100")} onClick={(e) => e.stopPropagation()}>
+        <span className={cn("absolute top-2 left-2 rounded bg-background/90 p-0.5", !selected && "opacity-0 group-hover:opacity-100")} onClick={(e) => { e.stopPropagation(); shiftRef.current = e.shiftKey; }}>
           <Checkbox label={`Select ${item.title}`} checked={selected} onChange={onSelect} />
         </span>
       </div>
@@ -106,7 +113,7 @@ function LibraryScreen() {
   const areas = useAreas();
   const areaMap = useAreaMap();
   const tags = useTags();
-  const { openItem } = useUi();
+  const { openItem, setCaptureOpen } = useUi();
   const [filter, setFilter] = useState<LibraryFilter>(() => ({
     kinds: params.get("kind") ? [params.get("kind") as Item["kind"]] : undefined,
     tags: params.get("tag") ? [params.get("tag")!] : undefined,
@@ -118,10 +125,14 @@ function LibraryScreen() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [viewName, setViewName] = useState("");
   const [bulkTag, setBulkTag] = useState("");
-  const hits = useItemSearch(filter.q ?? "");
+  const ops = useMemo(() => parseSearchOps(filter.q ?? ""), [filter.q]);
+  const hits = useItemSearch(ops.text);
+  const areaName = useCallback((id: string) => areaMap.get(id)?.name, [areaMap]);
 
   const base = useMemo(() => (unfurlFailed ? items.filter((i) => i.unfurl.status === "failed") : items), [items, unfurlFailed]);
-  const list = useMemo(() => applyFilter(base, filter, hits), [base, filter, hits]);
+  // `is:archived` should look in the archive even though the status filter defaults to active.
+  const effective = useMemo(() => (ops.is.includes("archived") && !filter.status ? { ...filter, status: "all" as const } : filter), [filter, ops]);
+  const list = useMemo(() => applyFilter(base, effective, hits, hasOps(ops) ? ops : undefined, areaName), [base, effective, hits, ops, areaName]);
   const scope = useMemo(() => applyFilter(base, { status: filter.status }, null), [base, filter.status]);
   const counts = useMemo(() => {
     const area = new Map<string, number>();
@@ -139,7 +150,7 @@ function LibraryScreen() {
   const virtual = useVirtualizer({ count: list.length, getScrollElement: () => parentRef.current, estimateSize: () => 62, overscan: 12 });
 
   const set = (patch: Partial<LibraryFilter>) => setFilter((f) => ({ ...f, ...patch }));
-  const activeCount = [filter.kinds?.length, filter.areaIds?.length, filter.tags?.length, filter.platforms?.length, filter.from, filter.to, filter.hasNote, filter.pinned, filter.status && filter.status !== "active"].filter(Boolean).length;
+  const activeCount = [filter.kinds?.length, filter.areaIds?.length, filter.tags?.length, filter.platforms?.length, filter.from, filter.to, filter.hasNote, filter.hasFiles, filter.pinned, filter.status && filter.status !== "active"].filter(Boolean).length;
   const ids = [...selected];
 
   const saveView = async () => {
@@ -151,7 +162,16 @@ function LibraryScreen() {
     toast.success("View saved");
   };
 
-  const onSelect = (item: Item, v: boolean) => setSelected((s) => { const n = new Set(s); if (v) n.add(item.id); else n.delete(item.id); return n; });
+  const anchor = useRef<string | null>(null);
+  /** Shift-click selects (or clears) the whole range from the last clicked item (§8.4). */
+  const onSelect = (item: Item, v: boolean, shift = shiftRef.current) => {
+    shiftRef.current = false;
+    const from = anchor.current ? list.findIndex((i) => i.id === anchor.current) : -1;
+    const to = list.findIndex((i) => i.id === item.id);
+    const range = shift && from >= 0 && to >= 0 ? list.slice(Math.min(from, to), Math.max(from, to) + 1).map((i) => i.id) : [item.id];
+    anchor.current = item.id;
+    setSelected((s) => { const n = new Set(s); for (const id of range) if (v) n.add(id); else n.delete(id); return n; });
+  };
 
   const facets = (
     <div className="space-y-4">
@@ -182,11 +202,15 @@ function LibraryScreen() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="Library" subtitle={loaded ? `${list.length} of ${items.length} items` : undefined} />
+      <PageHeader
+        title="Library"
+        subtitle={`Everything you keep, searchable${loaded ? ` · ${list.length} of ${items.length} items` : ""}`}
+        actions={<Button size="sm" variant="primary" onClick={() => setCaptureOpen(true)}><Plus /> Capture</Button>}
+      />
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 md:px-6">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={filter.q ?? ""} onChange={(e) => set({ q: e.target.value })} placeholder="Search title, notes, tags, domain…" className="h-8 pl-8 text-[13px]" aria-label="Search library" />
+          <Input value={filter.q ?? ""} onChange={(e) => set({ q: e.target.value })} placeholder="Search… try tag:career kind:link has:files before:2026-11-01" className="h-8 pl-8 text-[13px]" aria-label="Search library" />
         </div>
         <Popover
           align="end"
@@ -218,6 +242,7 @@ function LibraryScreen() {
             </div>
             <div className="flex gap-4">
               <label className="flex items-center gap-2"><Checkbox checked={Boolean(filter.hasNote)} onChange={(v) => set({ hasNote: v || undefined })} /> Has note</label>
+              <label className="flex items-center gap-2"><Checkbox checked={Boolean(filter.hasFiles)} onChange={(v) => set({ hasFiles: v || undefined })} /> Has files</label>
               <label className="flex items-center gap-2"><Checkbox checked={Boolean(filter.pinned)} onChange={(v) => set({ pinned: v || undefined })} /> Pinned</label>
             </div>
             <div className="lg:hidden">{facets}</div>
@@ -262,9 +287,9 @@ function LibraryScreen() {
         <div ref={parentRef} className="scrollbar-thin min-h-0 min-w-0 flex-1 overflow-y-auto">
           {error ? <ErrorState message={error.message} onRetry={() => location.reload()} /> : !loaded ? <ListSkeleton /> : !list.length ? (
             items.length ? (
-              <EmptyState icon={<Search />} title="No matches" description="Try fewer filters or a different search." action={<Button size="sm" variant="outline" onClick={() => setFilter({})}>Clear filters</Button>} />
+              <EmptyState icon={<Search />} title="No matches" help="search" description="Try fewer filters or a different search." action={<Button size="sm" variant="outline" onClick={() => setFilter({})}>Clear filters</Button>} />
             ) : (
-              <EmptyState icon={<LibraryIcon />} title="Your library is empty" description="Capture links and notes, or import your bookmarks." action={<Link href="/import"><Button size="sm" variant="primary">Import bookmarks</Button></Link>} />
+              <EmptyState icon={<LibraryIcon />} title="Your library is empty" help="library" description="Capture links and notes, or import your bookmarks." action={<Link href="/import"><Button size="sm" variant="primary">Import bookmarks</Button></Link>} />
             )
           ) : view === "grid" ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 p-4 md:p-6">
@@ -276,7 +301,7 @@ function LibraryScreen() {
                 const i = list[v.index]!;
                 return (
                   <div key={i.id} data-index={v.index} ref={virtual.measureElement} style={{ position: "absolute", top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)` }}>
-                    <ItemRow item={i} area={i.areaId ? areaMap.get(i.areaId) : null} selectable selected={selected.has(i.id)} selectedIds={ids} onSelect={(it, c) => onSelect(it, c)} onOpen={() => openItem(i.id)} />
+                    <ItemRow item={i} area={i.areaId ? areaMap.get(i.areaId) : null} selectable selected={selected.has(i.id)} selectedIds={ids} onSelect={(it, c, shift) => onSelect(it, c, shift)} onOpen={() => openItem(i.id)} />
                   </div>
                 );
               })}

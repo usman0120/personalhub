@@ -55,6 +55,11 @@ test("storage settings: test connection and switch to R2", async ({ page }) => {
   await expect(page.getByText("upload: ok · read: ok · delete: ok")).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Storage mode").selectOption("r2");
   await expect(page.getByText(/Storage used/)).toBeVisible();
+  // The next test signs in with a fresh browser context: make sure the setting reached Firestore.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByLabel("Storage mode")).toHaveValue("r2", { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
 });
 
 test("attach a photo, a screenshot and a PDF; compression only when it helps; purge deletes objects", async ({ page }) => {

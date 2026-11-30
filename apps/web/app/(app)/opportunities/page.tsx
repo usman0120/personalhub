@@ -47,6 +47,7 @@ export default function OpportunitiesPage() {
           className="flex-1"
           icon={<Briefcase />}
           title="No opportunities yet"
+          help="opportunities"
           description="Set an item's kind to Opportunity (or accept the AI's suggestion) to track its deadline and status here."
         />
       ) : (

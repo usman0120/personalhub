@@ -1,16 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Button, cn, Skeleton } from "./primitives";
 
-export function EmptyState({ icon, title, description, action, className }: { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode; className?: string }) {
+/** Empty state: what's missing, the next step (action) and, when given, a Help topic (§8.4). */
+export function EmptyState({ icon, title, description, action, help, className }: { icon?: ReactNode; title: string; description?: ReactNode; action?: ReactNode; help?: string; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-16 text-center", className)}>
       {icon ? <div className="mb-3 text-muted-foreground/60 [&_svg]:size-8 [&_svg]:stroke-[1.5]">{icon}</div> : null}
       <p className="text-sm font-medium">{title}</p>
       {description ? <p className="mt-1 max-w-sm text-[13px] text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
+      {help ? <Link href={`/help/${help}`} className="mt-3 text-[12px] text-muted-foreground underline underline-offset-2 hover:text-foreground">How this works</Link> : null}
     </div>
   );
 }

@@ -108,10 +108,7 @@ test("Writing help: improve shows a diff; Accept updates the note, Discard leave
 });
 
 test("Related in your hub and the likely-duplicate warning (semantic)", async ({ page }) => {
-  test.setTimeout(240_000);
-  // The earlier tests use up the AI budget (10 requests/min). If this test's captures hit the limit,
-  // their embeddings arrive only later via the queue, so start with a fresh minute.
-  await page.waitForTimeout(61_000);
+  test.setTimeout(150_000); // if the AI budget is hit, queued work waits it out
   await signIn(page);
   // Auto-apply off so the first item's vector reflects only its text (the mock embeds words).
   await page.goto("/settings/ai");

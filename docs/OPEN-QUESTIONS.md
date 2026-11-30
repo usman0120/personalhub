@@ -72,3 +72,9 @@ Add questions/assumptions here while building.
     (`backup`), which avoids an R2 list call. A **Back up now** button was added for testing and peace of
     mind. A backup made on a Sunday blocks another automatic one for 20 h. Backups require R2; without it
     Home keeps the "export a backup" nudge.
+32. **Help links** in empty states point to `/help/<topic>`. The Help center itself is step 9, so
+    until then these links 404.
+33. **Extra `G` keys:** besides the spec's `G I/L/P/T/O`, `G H` (Home), `G A` (Assistant), `G R` (Weekly
+    review) and `G S` (Settings) were added, since they cost nothing.
+34. **44 px targets** are met by enlarging the hit area on touch screens (`pointer: coarse`) rather than
+    making every button taller, which keeps the desktop density.

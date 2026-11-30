@@ -60,7 +60,7 @@ export default function TasksPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader title="Tasks" subtitle={loaded ? `${openCount} open` : undefined} />
+      <PageHeader title="Tasks" subtitle={`Due dates, reminders and project tasks${loaded ? ` · ${openCount} open` : ""}`} />
       <div className="space-y-2 border-b px-4 py-3 md:px-6">
         <form onSubmit={(e) => { e.preventDefault(); void add(); }} className="flex gap-2">
           <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task… e.g. submit proposal fri 5pm !1 #PersonalHub" aria-label="New task" className="flex-1" />
@@ -81,7 +81,7 @@ export default function TasksPage() {
         </div>
       </div>
       {!loaded ? <ListSkeleton /> : !tasks.length ? (
-        <EmptyState icon={<CheckSquare />} title="No tasks yet" description="Type a task above — dates like “tomorrow 9am” and priorities like !1 are understood." />
+        <EmptyState icon={<CheckSquare />} title="No tasks yet" help="tasks" description="Type a task above — dates like “tomorrow 9am” and priorities like !1 are understood." />
       ) : (
         <div className="pb-8">
           {GROUPS.map((g) => {

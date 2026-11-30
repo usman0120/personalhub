@@ -164,3 +164,34 @@ Deleted items/projects/tasks/accounts for 30 days; restore; delete forever; empt
 - **Options page:** hub URL, capture token, default area, auto-AI default, test connection.
 - Offline/failed sends are queued in `chrome.storage.local` and retried on next popup
   open or browser start; badge shows queued count.
+
+## 15. v1.1 screens and polish (§6.7, §8.3, §8.4)
+
+- **Weekly review (`/review`).** The week's saves, finished tasks, overdue tasks and opportunities
+  closing in 7 days as linked lists, a plain "week in review" paragraph, and **Write my week in
+  review** (AI). Reached from the sidebar, Ctrl+K, `G R` and the Sunday notification.
+- **Headers.** Every page has a title, a one-line description and, where there is one, the primary
+  action (for example Library → Capture, Projects → New project).
+- **Empty states** say what's missing, give the next step, and link to the matching Help topic
+  (`/help/<topic>`).
+- **Home, ordered by urgency.** Overdue → Today → Reminders today → Inbox → Opportunities closing
+  soon → Recently saved, then Upcoming, Active projects, Pinned, Needs attention and the backup
+  line. Empty cards are hidden; "All clear" shows when nothing is urgent.
+- **Library.**
+  - Shift-click selects a range (list and grid).
+  - A **Has files** filter.
+  - Grid cards show the R2 thumbnail of the first attachment when there's no link preview.
+  - Search operators: `tag:` `-tag:` `kind:` `area:` `domain:` `is:pinned|inbox|archived`
+    `has:files|note|url|image` `before:YYYY-MM-DD` `after:YYYY-MM-DD`. The rest of the query is
+    free text.
+- **Keyboard.**
+  - `?` opens the shortcuts sheet.
+  - `G` then `H/I/L/P/T/O/A/R/S` navigates. Whatever key follows `G` is consumed, so it never
+    triggers a page shortcut.
+  - Ctrl+K and `N` are unchanged.
+- **Touch.** On coarse pointers every button's tap area grows to at least 44 px without changing the
+  layout. The bottom nav (Home, Inbox, Capture, Library, More) is 56 px tall.
+- **Accessibility.** axe (WCAG 2 A/AA) runs on 11 screens, plus 3 in the dark theme. Focus is always
+  visible. Muted text is at least 4.5:1 in both themes.
+- **Backups.** Settings › Data › Automatic backups (list, Back up now, Preview restore). Every
+  restore shows a dry-run preview first.

@@ -52,7 +52,7 @@ export default function TrashPage() {
         actions={rows.length ? <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirm(rows)}><Trash2 /> Empty trash</Button> : null}
       />
       {!items.loaded ? <ListSkeleton /> : !rows.length ? (
-        <EmptyState icon={<Trash2 />} title="Trash is empty" description="Deleted items stay here for 30 days." />
+        <EmptyState icon={<Trash2 />} title="Trash is empty" help="backups" description="Deleted items stay here for 30 days." />
       ) : (
         <ul className="divide-y">
           {rows.map((r) => (

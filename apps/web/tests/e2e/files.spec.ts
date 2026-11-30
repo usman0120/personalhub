@@ -118,3 +118,24 @@ test("pasting a screenshot into Quick capture creates an image item", async ({ p
   }, png.toString("base64"));
   await expect(page.getByText(/paste\.(png|webp) uploaded|uploaded/).first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("automatic backups: back up to R2 now, then a dry-run restore preview that writes nothing (§8.3)", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/data");
+  await page.getByRole("button", { name: "Back up now" }).click();
+  await expect(page.getByText("Backup saved to R2")).toBeVisible({ timeout: 20_000 });
+  const list = page.getByRole("list", { name: "Backups" });
+  await expect(list.getByRole("listitem").first()).toContainText(/\d+ items/);
+  await list.getByRole("button", { name: "Preview restore" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Restore preview" });
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  // Everything in a fresh backup already exists → all rows "overwrite", none new.
+  const items = dialog.getByRole("row").filter({ hasText: /^items/i });
+  await expect(items).toHaveCount(1);
+  await expect(items.getByRole("cell").nth(2)).toHaveText("0");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  // Home shows when the last automatic backup ran.
+  await page.goto("/");
+  await expect(page.getByText(/^Last backup: \w+day$/)).toBeVisible({ timeout: 20_000 });
+});

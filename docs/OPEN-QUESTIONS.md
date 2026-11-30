@@ -67,3 +67,8 @@ Add questions/assumptions here while building.
 30. **AI digest** (§6.7) uses the `summarize` task model; the briefing summary is opt-in (off by default)
     because it costs one AI request a day. The weekly review AI paragraph is written on request, not
     stored.
+31. **Backups** (§8.3) are stored at R2 `backups/{uid}/<ISO time>.zip` with the same JSON layout as the
+    manual export, so one restore path handles both. The list of the last 8 is kept on the user doc
+    (`backup`), which avoids an R2 list call. A **Back up now** button was added for testing and peace of
+    mind. A backup made on a Sunday blocks another automatic one for 20 h. Backups require R2; without it
+    Home keeps the "export a backup" nudge.

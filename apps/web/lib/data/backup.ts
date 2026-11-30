@@ -68,6 +68,28 @@ async function commitInBatches(ops: Array<(b: ReturnType<typeof writeBatch>) => 
   }
 }
 
+export interface RestorePreview {
+  rows: Array<{ name: (typeof COLLECTIONS)[number]; inFile: number; valid: number; overwrite: number; added: number }>;
+  settings: boolean;
+}
+
+/** Dry run (§8.3): what a restore would do, without writing anything. */
+export function previewBackupZip(data: Uint8Array): RestorePreview {
+  const files = unzipSync(data, { filter: (f) => f.name.endsWith(".json") });
+  if (!COLLECTIONS.some((n) => files[`${n}.json`])) throw new Error("This ZIP isn't a PersonalHub backup");
+  const schemas = { items: ItemSchema, projects: ProjectSchema, tasks: TaskSchema, accounts: AccountSchema, rules: RuleSchema };
+  const rows = COLLECTIONS.flatMap((name) => {
+    const raw = files[`${name}.json`];
+    if (!raw) return [];
+    const list = JSON.parse(strFromU8(raw)) as unknown[];
+    const valid = list.map((d) => schemas[name].safeParse(d)).filter((r) => r.success).map((r) => (r.data as { id: string }).id);
+    const have = new Set((stores[name].all() as Array<{ id: string }>).map((d) => d.id));
+    const overwrite = valid.filter((id) => have.has(id)).length;
+    return [{ name, inFile: list.length, valid: valid.length, overwrite, added: valid.length - overwrite }];
+  });
+  return { rows, settings: Boolean(files["settings.json"]) };
+}
+
 /** Restores a PersonalHub export ZIP (round-trip). Existing docs with the same id are overwritten. */
 export async function restoreBackupZip(data: Uint8Array, onProgress?: (msg: string) => void): Promise<Record<string, number>> {
   const files = unzipSync(data, { filter: (f) => f.name.endsWith(".json") });

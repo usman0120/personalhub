@@ -104,6 +104,10 @@ tamper detection (modified ciphertext/authTag fails).
 - Soft delete + 30-day trash; Undo toasts.
 - Weekly reminder on Home to export a backup (ZIP) if the last export > 30 days.
 - Firestore has no point-in-time recovery on Spark — exports are the backup.
+- v1.1 §8.3: with R2 configured, the Sunday cron run stores a compressed backup in the private bucket
+  (`backups/{uid}/`, last 8 kept). It contains the same data as the manual export: never AI keys, capture
+  tokens, TOTP secrets or recovery codes. Downloads use 5-minute presigned URLs, issued only for keys
+  recorded on the owner's own user doc. A restore always shows a dry-run preview first.
 - "Delete all my data" requires typing `DELETE` and re-authentication.
 
 ## 10. Operational checklist (before first real use)

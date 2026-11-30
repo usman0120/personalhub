@@ -257,6 +257,11 @@ export const UserDocSchema = z.object({
   createdAt: Millis,
   updatedAt: Millis,
   settings: SettingsSchema,
+  /** v1.1 §8.3: server-written record of the automatic R2 backups (newest 8). */
+  backup: z.object({
+    lastAt: z.number(),
+    list: z.array(z.object({ key: z.string(), at: z.number(), bytes: z.number(), counts: z.record(z.string(), z.number()) })),
+  }).optional(),
 });
 export type UserDoc = z.infer<typeof UserDocSchema>;
 

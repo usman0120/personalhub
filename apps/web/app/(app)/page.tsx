@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, Download, FolderKanban, KeyRound } from "lucide-react";
 import type { Task } from "@personalhub/shared";
-import { useSettings } from "@/components/providers/HubProvider";
+import { useHub, useSettings } from "@/components/providers/HubProvider";
 import { useAreaMap, useItems, useLive } from "@/lib/data/hooks";
 import { updateDocument } from "@/lib/data/repos";
 import { useUi } from "@/components/shell/UiProvider";
@@ -29,6 +29,7 @@ const card = "rounded-lg border bg-card";
 
 export default function HomePage() {
   const settings = useSettings();
+  const { profile } = useHub();
   const { items, loaded } = useItems();
   const { docs: tasks } = useLive("tasks");
   const { docs: projects } = useLive("projects");
@@ -62,7 +63,8 @@ export default function HomePage() {
     };
   }, [items, tasks, projects, accounts, now]);
 
-  const backupDue = !settings.lastExportAt || settings.lastExportAt < now - 30 * DAY;
+  const lastAuto = profile?.backup?.lastAt ?? 0;
+  const backupDue = lastAuto < now - 8 * DAY && (!settings.lastExportAt || settings.lastExportAt < now - 30 * DAY);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
@@ -95,6 +97,11 @@ export default function HomePage() {
           <span className="flex-1">{settings.lastExportAt ? `Last backup ${relativeTime(settings.lastExportAt)}.` : "You haven't exported a backup yet."}</span>
           <Link href="/settings/data" className="font-medium text-primary hover:underline">Export</Link>
         </div>
+      ) : lastAuto ? (
+        <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <CheckCircle2 className="size-3.5 text-success" />
+          Last backup: {new Date(lastAuto).toLocaleDateString(undefined, { weekday: "long" })}
+        </p>
       ) : null}
 
       <div className="grid gap-6 md:grid-cols-2">

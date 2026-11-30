@@ -8,7 +8,8 @@ import { CheckCircle2, FileJson, FileSpreadsheet, FileText, Globe, Link2Off, Upl
 import { normalizeUrl, sha256Hex, shortId, slugify, type ImportEntry } from "@personalhub/shared";
 import { api, errorMessage } from "@/lib/api/client";
 import { docRef, stores } from "@/lib/data/repos";
-import { importEntries, restoreBackupZip } from "@/lib/data/backup";
+import { importEntries } from "@/lib/data/backup";
+import { RestoreDialog } from "@/components/settings/RestoreDialog";
 import { requestSuggestion } from "@/lib/data/itemActions";
 import { useSettings } from "@/components/providers/HubProvider";
 import { Button, Checkbox, cn, Input } from "@/components/ui/primitives";
@@ -45,6 +46,7 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, label: "" });
   const [result, setResult] = useState<{ importId: string; created: number; duplicates: number; ids: string[] } | null>(null);
+  const [restore, setRestore] = useState<{ data: Uint8Array; label: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const aiStop = useRef(false);
 
@@ -60,9 +62,7 @@ export default function ImportPage() {
     setBusy(true);
     try {
       if (source === "json-backup") {
-        const counts = await restoreBackupZip(new Uint8Array(await file.arrayBuffer()), (label) => setProgress({ done: 0, total: 0, label }));
-        toast.success(`Restored ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}`);
-        setStep(1);
+        setRestore({ data: new Uint8Array(await file.arrayBuffer()), label: file.name });
         return;
       }
       const form = new FormData();
@@ -237,6 +237,7 @@ export default function ImportPage() {
           </div>
         ) : null}
       </div>
+      <RestoreDialog data={restore?.data ?? null} label={restore?.label ?? ""} onClose={() => setRestore(null)} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { pushToOwner } from "@/lib/server/notify";
 import { loadItem, loadSettings } from "@/lib/server/items";
 import { suggestForItem } from "@/lib/ai/suggest";
 import { aiDigest, loadDigestFacts } from "@/lib/ai/digest";
+import { backupsEnabled, runBackup } from "@/lib/server/backup";
 
 /** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`; anything else is refused. */
 export function requireCron(req: Request) {
@@ -107,6 +108,12 @@ export async function dailyRun(uid: string, now = Date.now()) {
     const body = `Ten minutes to clear the Inbox and plan the week.${soon ? ` ${soon} opportunit${soon === 1 ? "y closes" : "ies close"} in the next 7 days.` : ""}`;
     result.weekly = (await pushToOwner(uid, { title: "Weekly review", body, link: "/review", tag: "weekly" }, { now })) !== null;
   }
+  // §8.3: weekly automatic backup to R2 on Sundays (keeps the newest 8).
+  let backup = false;
+  if (isSundayIn(now, tz) && backupsEnabled()) {
+    const last = ((await userRef(uid).get()).data()?.backup?.lastAt ?? 0) as number;
+    if (now - last > 20 * 3_600_000) backup = await runBackup(uid, now).then(() => true, () => false);
+  }
   // Smart capture queue (§6.8): up to 20 pending items per run, inside the normal AI budget.
   const pending = await userRef(uid).collection("items").where("ai.status", "==", "pending").limit(20).get();
   let enriched = 0;
@@ -123,5 +130,5 @@ export async function dailyRun(uid: string, now = Date.now()) {
     }
   }
   await userRef(uid).set({ lastCronAt: FieldValue.serverTimestamp() }, { merge: true });
-  return { ...result, enriched };
+  return { ...result, enriched, backup };
 }

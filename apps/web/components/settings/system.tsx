@@ -16,6 +16,65 @@ import { relativeTime, shortDate, toastError } from "@/lib/ui";
 import { Button, Checkbox, Field, Input, Select, Switch } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
 import { SectionTitle, SettingRow } from "./basic";
+import { RestoreDialog } from "./RestoreDialog";
+
+type BackupEntry = { key: string; at: number; bytes: number; counts: Record<string, number> };
+
+/** §8.3: weekly automatic backups to R2 (Sunday cron run, newest 8 kept) with restore preview. */
+function AutoBackups() {
+  const [state, setState] = useState<{ enabled: boolean; backups: BackupEntry[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [restore, setRestore] = useState<{ data: Uint8Array; label: string } | null>(null);
+  const load = useCallback(() => api<{ enabled: boolean; backups: BackupEntry[] }>("/api/backups").then(setState).catch(() => setState({ enabled: false, backups: [] })), []);
+  useEffect(() => void load(), [load]);
+  const run = async () => {
+    setBusy("run");
+    try {
+      await api("/api/backups", { body: { action: "run" } });
+      toast.success("Backup saved to R2");
+      await load();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const preview = async (b: BackupEntry) => {
+    setBusy(b.key);
+    try {
+      const { url } = await api<{ url: string }>("/api/backups", { body: { action: "url", key: b.key } });
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      setRestore({ data: new Uint8Array(await res.arrayBuffer()), label: `Backup from ${shortDate(b.at)}` });
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      <SettingRow
+        title="Automatic backups"
+        description={!state ? "Loading…" : !state.enabled ? "Needs Cloudflare R2 (see Storage). Until then, export a ZIP regularly." : "Every Sunday the daily run saves a compressed backup to R2 and keeps the last 8."}
+      >
+        <Button size="sm" variant="outline" loading={busy === "run"} disabled={!state?.enabled} onClick={() => void run()}>Back up now</Button>
+      </SettingRow>
+      {state?.backups.length ? (
+        <ul aria-label="Backups" className="mb-2 divide-y rounded-lg border text-[13px]">
+          {state.backups.map((b) => (
+            <li key={b.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+              <span className="flex-1">{shortDate(b.at)} · {relativeTime(b.at)}</span>
+              <span className="text-[12px] text-muted-foreground tabular-nums">{b.counts.items ?? 0} items · {formatBytes(b.bytes)}</span>
+              <Button size="sm" variant="ghost" loading={busy === b.key} onClick={() => void preview(b)}>Preview restore</Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <RestoreDialog data={restore?.data ?? null} label={restore?.label ?? ""} onClose={() => setRestore(null)} />
+    </>
+  );
+}
 
 function Code({ children }: { children: string }) {
   return (
@@ -317,9 +376,10 @@ export function DataSection() {
       <SettingRow title="Export everything" description={`JSON, Markdown (one file per item) and CSV in a ZIP. Never includes AI keys or tokens. Last export: ${settings.lastExportAt ? relativeTime(settings.lastExportAt) : "never"}.`}>
         <Button variant="primary" size="sm" onClick={() => void exportZip()}><Download /> Export ZIP</Button>
       </SettingRow>
-      <SettingRow title="Restore from backup" description="Import a PersonalHub export ZIP.">
+      <SettingRow title="Restore from backup" description="Import a PersonalHub export ZIP. You see a dry-run preview before anything is written.">
         <Link href="/import"><Button size="sm" variant="outline">Open Import</Button></Link>
       </SettingRow>
+      <AutoBackups />
       <SettingRow title="Document counts" description="Helps you stay within Firestore's free quota.">
         <span className="text-[13px] tabular-nums text-muted-foreground">{counts.items} items · {counts.projects} projects · {counts.tasks} tasks · {counts.accounts} accounts</span>
       </SettingRow>

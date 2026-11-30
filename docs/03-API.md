@@ -93,6 +93,11 @@ model picker in Settings › AI so retired or misspelled ids are caught before a
 ### `POST /api/ai/embed`, `POST /api/ai/embed-query` — `idToken` (v1.1 §6.3)
 Embeds items (hash-cached, AI-off areas skipped) / a query or document text → `{ vector }`.
 
+### `GET /api/backups`, `POST /api/backups` — `idToken` (v1.1 §8.3)
+`GET` → `{ enabled, backups: [{ key, at, bytes, counts }] }` (newest first, max 8).
+`POST { action: "run" }` backs up now; `POST { action: "url", key }` → a 5-minute download URL for one of
+the owner's own backups. The Sunday cron run calls the same backup function.
+
 ### `POST /api/ai/digest` — `idToken` (v1.1 §6.7)
 `{ period: "day" | "week" }` → `{ text, ai: boolean, itemIds }`. Read-only; falls back to the
 deterministic paragraph (`ai: false`) when AI is off, fails or is over budget.

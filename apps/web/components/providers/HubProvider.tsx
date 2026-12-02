@@ -1,20 +1,21 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { onAuthStateChanged, signInWithCustomToken, signOut, type User } from "firebase/auth";
-import {
-  collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc, writeBatch,
-} from "firebase/firestore";
+import type { User } from "firebase/auth";
 import {
   DEFAULT_SETTINGS, SEED_RULES, SettingsSchema, type Settings, type UserDoc,
 } from "@personalhub/shared";
-import { firebaseAuth, firestore } from "@/lib/firebase/client";
+import { authReady, fsReady } from "@/lib/firebase/lazy";
 import { ClientApiError, api } from "@/lib/api/client";
 import { fromFs, toFs } from "@/lib/data/store";
 import { purge, setUid, stores, tagStore, type TagDoc } from "@/lib/data/repos";
 import { deleteConversation } from "@/lib/data/repos";
 
-type Status = "loading" | "signedOut" | "rejected" | "mfa" | "ready";
+/**
+ * "cached": a device that was verified before shows its cached data at once, while the Firebase SDK
+ * loads and the session is re-checked in the background (v1.1.1). The shell treats it like "ready".
+ */
+type Status = "loading" | "cached" | "signedOut" | "rejected" | "mfa" | "ready";
 
 export interface SecurityState {
   enabled: boolean;
@@ -43,6 +44,33 @@ interface HubContext {
 
 const Ctx = createContext<HubContext | null>(null);
 const OWNER_OK_KEY = "ph-owner-ok";
+const SID_KEY = "ph-sid";
+const PROFILE_KEY = (uid: string) => `ph-profile:${uid}`;
+const SECURITY_KEY = (uid: string) => `ph-security:${uid}`;
+
+const ls = {
+  get: (k: string) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* storage full or blocked: the cache is an optimisation only */
+    }
+  },
+  del: (k: string) => {
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  },
+};
 
 /** /api/me, retrying rate limits (a burst of requests is not a reason to sign the owner out). */
 async function meWithRetry(attempts = 3): Promise<MeResponse> {
@@ -70,7 +98,8 @@ export function ownerRejection(e: unknown, emailVerified: boolean): string | nul
 }
 
 async function seedUser(user: User) {
-  const db = firestore();
+  const { sdk, db } = await fsReady();
+  const { doc, getDoc, serverTimestamp, setDoc, writeBatch } = sdk;
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
   if (snap.exists()) return;
@@ -102,6 +131,8 @@ function maintenance() {
   for (const c of convs.slice(50)) void deleteConversation(c.id).catch(() => {});
 }
 
+const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
 export function HubProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<User | null>(null);
@@ -112,21 +143,54 @@ export function HubProvider({ children }: { children: ReactNode }) {
   const bootRef = useRef<((u: User | null) => Promise<void>) | null>(null);
 
   useEffect(() => {
-    const auth = firebaseAuth();
     let cleanup: Array<() => void> = [];
     let gen = 0;
+    let disposed = false;
+    let unsubAuth: (() => void) | null = null;
+
+    // 1) Instant start from this device's cache (no Firebase SDK needed): a uid that passed the owner
+    //    check before shows its cached profile and data immediately.
+    const hint = ls.get(OWNER_OK_KEY);
+    if (hint) {
+      setUid(hint);
+      const cachedProfile = ls.get(PROFILE_KEY(hint));
+      if (cachedProfile) {
+        try {
+          setProfile(JSON.parse(cachedProfile) as UserDoc);
+        } catch {
+          /* ignore a corrupt cache */
+        }
+      }
+      // Only what the main screens render; search vectors and chats load with live sync.
+      const cachedSecurity = ls.get(SECURITY_KEY(hint));
+      if (cachedSecurity) {
+        try {
+          setSecurity(JSON.parse(cachedSecurity) as SecurityState);
+        } catch {
+          /* ignore */
+        }
+      }
+      for (const store of [stores.items, stores.projects, stores.tasks, stores.accounts, stores.rules]) void store.loadCache(hint);
+      setStatus("cached");
+    }
+
     const stop = () => {
       cleanup.forEach((f) => f());
       cleanup = [];
       Object.values(stores).forEach((s) => s.stop());
     };
+    const forget = () => {
+      ls.del(OWNER_OK_KEY);
+      ls.del(SID_KEY);
+    };
     const reject = async (message: string) => {
       gen++;
       stop();
-      localStorage.removeItem(OWNER_OK_KEY);
+      forget();
       setRejected(message);
       setStatus("rejected");
-      await signOut(auth);
+      const { sdk, auth } = await authReady();
+      await sdk.signOut(auth);
     };
 
     const boot = async (u: User | null) => {
@@ -134,6 +198,7 @@ export function HubProvider({ children }: { children: ReactNode }) {
       const stale = () => my !== gen;
       stop();
       if (!u) {
+        if (hint) forget();
         setUid(null);
         setUser(null);
         setProfile(null);
@@ -141,19 +206,31 @@ export function HubProvider({ children }: { children: ReactNode }) {
         setStatus((s) => (s === "rejected" ? s : "signedOut"));
         return;
       }
+      const { sdk: authSdk, auth } = await authReady();
 
       // v1.1 §2: data needs a hub session (custom-token claim `sid`). A first-factor sign-in asks the
       // server for one: issued directly before 2FA is enrolled, otherwise after the authenticator code.
-      const claims = (await u.getIdTokenResult()).claims;
+      // Offline with an expired token, getIdTokenResult() can't refresh: a device that passed the owner
+      // check before keeps working from its cache with the last known session (it re-checks online).
+      let sid: string | null = null;
+      try {
+        const claims = (await u.getIdTokenResult()).claims;
+        sid = typeof claims.sid === "string" ? claims.sid : null;
+      } catch {
+        if (!(ls.get(OWNER_OK_KEY) === u.uid && ls.get(SID_KEY))) {
+          if (!stale()) await reject("You are offline. Connect to the internet to finish signing in.");
+          return;
+        }
+        sid = ls.get(SID_KEY);
+      }
       if (stale()) return;
-      const sid = typeof claims.sid === "string" ? claims.sid : null;
       if (!sid) {
         setStatus("loading");
         try {
           const r = await api<{ customToken?: string; mfaRequired?: boolean; active?: boolean }>("/api/auth/session", { body: {} });
           if (stale()) return;
           if (r.customToken) {
-            await signInWithCustomToken(auth, r.customToken);
+            await authSdk.signInWithCustomToken(auth, r.customToken);
             return void boot(auth.currentUser);
           }
           setUser(u);
@@ -165,17 +242,19 @@ export function HubProvider({ children }: { children: ReactNode }) {
       }
 
       // Owner check (server allow-list) + session check. A previous successful check for this uid lets
-      // the app render straight from the Firestore cache while /api/me runs in the background (§8.1).
-      const check = meWithRetry().then(
+      // the app render straight from the cache while /api/me runs in the background (§8.1).
+      const check = (offline() ? Promise.reject(new ClientApiError("NETWORK", "offline")) : meWithRetry()).then(
         (me) => {
           setSecurity(me.mfa);
+          ls.set(SECURITY_KEY(u.uid), JSON.stringify(me.mfa));
           if (!me.session) return "This device was signed out. Sign in again.";
-          localStorage.setItem(OWNER_OK_KEY, u.uid);
+          ls.set(OWNER_OK_KEY, u.uid);
+          ls.set(SID_KEY, sid!);
           return null;
         },
         (e: unknown) => ownerRejection(e, u.emailVerified),
       );
-      const trusted = localStorage.getItem(OWNER_OK_KEY) === u.uid;
+      const trusted = ls.get(OWNER_OK_KEY) === u.uid;
       if (trusted) {
         void check.then((msg) => {
           if (msg && !stale()) void reject(msg);
@@ -195,7 +274,9 @@ export function HubProvider({ children }: { children: ReactNode }) {
         }
         if (stale()) return;
       }
-      const db = firestore();
+      const { sdk, db } = await fsReady();
+      if (stale()) return;
+      const { collection, doc, onSnapshot } = sdk;
       // Revoked from another device (Settings > Security): leave right away instead of on the next request.
       cleanup.push(
         onSnapshot(doc(db, "sessions", sid), (snap) => {
@@ -204,7 +285,11 @@ export function HubProvider({ children }: { children: ReactNode }) {
       );
       cleanup.push(
         onSnapshot(doc(db, "users", u.uid), (snap) => {
-          if (snap.exists()) setProfile(fromFs<UserDoc>(snap.data({ serverTimestamps: "estimate" })));
+          if (snap.exists()) {
+            const p = fromFs<UserDoc>(snap.data({ serverTimestamps: "estimate" }));
+            setProfile(p);
+            ls.set(PROFILE_KEY(u.uid), JSON.stringify(p));
+          }
           setStatus("ready");
         }, () => setStatus("ready")),
       );
@@ -226,20 +311,25 @@ export function HubProvider({ children }: { children: ReactNode }) {
       setStatus((s) => (s === "loading" || s === "signedOut" ? "loading" : s));
     };
     bootRef.current = boot;
-    // Note: signInWithCustomToken for the same uid does not re-fire this listener, so boot() is
-    // also called directly after a custom-token sign-in.
-    const unsubAuth = onAuthStateChanged(auth, (u: User | null) => void boot(u));
+
+    // 2) Load Firebase Auth after the first paint and verify the session. Note: signInWithCustomToken
+    //    for the same uid does not re-fire the listener, so boot() is also called directly after it.
+    void authReady().then(({ sdk, auth }) => {
+      if (disposed) return;
+      unsubAuth = sdk.onAuthStateChanged(auth, (u: User | null) => void boot(u));
+    });
     return () => {
+      disposed = true;
       gen++;
-      unsubAuth();
+      unsubAuth?.();
       stop();
     };
   }, []);
 
   const completeMfa = useCallback(async (input: { code?: string; recoveryCode?: string }) => {
     const r = await api<{ customToken: string; reenrol: boolean }>("/api/auth/mfa/verify", { body: input });
-    const auth = firebaseAuth();
-    await signInWithCustomToken(auth, r.customToken);
+    const { sdk, auth } = await authReady();
+    await sdk.signInWithCustomToken(auth, r.customToken);
     await bootRef.current?.(auth.currentUser);
   }, []);
 
@@ -258,16 +348,26 @@ export function HubProvider({ children }: { children: ReactNode }) {
     settings,
     rejectedMessage,
     security,
-    refreshSecurity: async () => setSecurity((await api<MeResponse>("/api/me")).mfa),
+    refreshSecurity: async () => {
+      const mfa = (await api<MeResponse>("/api/me")).mfa;
+      setSecurity(mfa);
+      if (user) ls.set(SECURITY_KEY(user.uid), JSON.stringify(mfa));
+    },
     completeMfa,
     signOutNow: async () => {
       setRejected(null);
       // End this device's hub session on the server too (best effort).
       const sid = user ? (await user.getIdTokenResult().catch(() => null))?.claims.sid : null;
       if (typeof sid === "string") await api("/api/auth/sessions", { body: { sid } }).catch(() => {});
-      if (user) await Promise.all(Object.values(stores).map((s) => s.clear(user.uid)));
-      localStorage.removeItem(OWNER_OK_KEY);
-      await signOut(firebaseAuth());
+      if (user) {
+        await Promise.all(Object.values(stores).map((s) => s.clear(user.uid)));
+        ls.del(PROFILE_KEY(user.uid));
+        ls.del(SECURITY_KEY(user.uid));
+      }
+      ls.del(OWNER_OK_KEY);
+      ls.del(SID_KEY);
+      const { sdk, auth } = await authReady();
+      await sdk.signOut(auth);
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

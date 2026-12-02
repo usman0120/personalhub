@@ -1,4 +1,22 @@
-import * as chrono from "chrono-node";
+type ChronoEn = typeof import("chrono-node/en");
+
+/**
+ * The date parser is loaded on demand: chrono-node builds large regexes when its module loads (about
+ * 0.4 s of script on a mid-range phone), and only English is used (the default entry bundles every
+ * locale). Anything that saves parsed dates must `await loadDateParser()` first; until then
+ * `parseTask` still reads `!1`, `#project` and `@area` but leaves dates empty (enough for the live
+ * type hint while typing).
+ */
+let chrono: ChronoEn | null = null;
+let chronoLoading: Promise<void> | null = null;
+export function loadDateParser(): Promise<void> {
+  chronoLoading ??= import("chrono-node/en").then((m) => {
+    chrono = m;
+  });
+  return chronoLoading;
+}
+export const dateParserLoaded = () => chrono !== null;
+const parseDates = (text: string, now: Date) => (chrono ? chrono.parse(text, now, { forwardDate: true }) : []);
 import { extractFirstUrl, isHttpUrl } from "./url";
 import { slugify } from "./text";
 
@@ -55,7 +73,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
   const rm = REMIND_RE.exec(text);
   if (rm) {
     const after = text.slice(rm.index + rm[0].length);
-    const hit = chrono.parse(after, now, { forwardDate: true })[0];
+    const hit = parseDates(after, now)[0];
     const leading = hit && after.slice(0, hit.index).trim() === "";
     remind = { at: leading ? hit!.start.date().getTime() : null };
     const cut = leading ? hit!.index + hit!.text.length : 0;
@@ -72,7 +90,7 @@ export function parseTask(input: string, now: Date = new Date()): ParsedTask {
 
   let due: number | null = null;
   let dueHasTime = false;
-  const results = chrono.parse(text, now, { forwardDate: true });
+  const results = parseDates(text, now);
   const r = results[0];
   if (r) {
     const date = r.start.date();

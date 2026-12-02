@@ -16,12 +16,22 @@ function useBuildIndex() {
   const accounts = useCollection(stores.accounts).docs;
   const [index, setIndex] = useState(() => createIndex());
   useEffect(() => {
-    const t = setTimeout(() => {
+    // Rebuilding is a long task with many items; startup emits twice (cache, then live sync), so wait
+    // for the data to settle and for an idle moment (search isn't needed in the first second).
+    const build = () => {
       const idx = createIndex();
       idx.addAll(buildDocs(items, projects, tasks, accounts));
       setIndex(idx);
-    }, 150);
-    return () => clearTimeout(t);
+    };
+    let idle: number | undefined;
+    const t = setTimeout(() => {
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(build, { timeout: 3000 });
+      else build();
+    }, 600);
+    return () => {
+      clearTimeout(t);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
   }, [items, projects, tasks, accounts]);
   return index;
 }

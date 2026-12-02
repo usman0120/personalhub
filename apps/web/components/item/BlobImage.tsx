@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getDoc } from "firebase/firestore";
 import type { Item } from "@personalhub/shared";
 import { docRef } from "@/lib/data/repos";
+import { fsReady } from "@/lib/firebase/lazy";
 import { api } from "@/lib/api/client";
 import { Skeleton } from "@/components/ui/primitives";
 import { fileUrl } from "@/lib/files/upload";
@@ -23,7 +23,8 @@ export function BlobImage({ image, className }: { image: NonNullable<Item["image
           const { url } = await api<{ url: string }>(`/api/storage/view-url?key=${encodeURIComponent(image.storageKey)}`);
           if (!cancelled) setSrc(url);
         } else if (image.blobId) {
-          const snap = await getDoc(docRef("blobs", image.blobId));
+          const { sdk } = await fsReady();
+          const snap = await sdk.getDoc(docRef("blobs", image.blobId));
           const d = snap.data();
           if (!cancelled && d) setSrc(`data:${d.mime};base64,${d.dataBase64}`);
         }

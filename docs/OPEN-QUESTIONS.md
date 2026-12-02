@@ -85,7 +85,22 @@ Add questions/assumptions here while building.
     cron-job.org setup in the spec, per the owner's decision not to use an external scheduler.
 37. **`note:` prefix** (Help topic 2) is now stripped like `idea:`, and Library search accepts `type:` as
     an alias of `kind:` (Help topic 4). `has:file` and `has:attachment` are aliases of `has:files`.
-38. **v1.1.0 shipped with mobile Lighthouse performance below 90** (Home 58, Inbox 62; desktop 98–99).
-    The owner chose to tag now and fix later. Follow-up: render the shell and cached data before
-    loading the Firebase SDK. Measure against an emulator-only production build (all env overridden,
-    see 09-TESTING), never against `.env.production.local`.
+38. **Mobile Lighthouse performance.** v1.1.0 shipped at Home 58 / Inbox 62 (desktop 98–99). In 1.1.1:
+    Firebase loads lazily, the shell renders first, and the device cache shows at once (CHANGELOG
+    1.1.1). That brought Home to 75 and Inbox to 64, with LCP 1.2 s and 3.4 s.
+    - **Still below 90.** Total blocking time (1.3–2.2 s) is React DOM, Firestore SDK evaluation and
+      shell hydration on a 4× throttled CPU.
+    - **Options for the rest:**
+      - start live sync only after the first interaction or a longer idle (fresher data arrives a
+        few seconds later)
+      - stop rendering the desktop sidebar on phones
+      - render the Inbox detail lazily
+      - longer term: a lighter data layer on startup (Firestore REST/Lite for the first read)
+    - **Measure** against an emulator-only production build (all env overridden, see 09-TESTING),
+      never against `.env.production.local`.
+39. **Offline start** shows cached data from a previously verified device before the session is
+    re-checked. The data is already on the device, and Firestore rules still protect the server. A
+    failed re-check signs out and clears the cache.
+40. **Main pages render before sign-in is known** (server-rendered shell, local data only). A
+    signed-out visitor sees the empty shell for a moment before the redirect to sign-in. No data is
+    shown, because the device cache only loads for a previously verified owner.

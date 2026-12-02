@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { HELP_TOPICS } from "@/lib/help/topics";
 
-export const dynamic = "force-static";
 
 export default function HelpIndex() {
   return (

@@ -10,9 +10,15 @@ const DIR = path.join(process.cwd(), "content", "help");
 export const anchorOf = (heading: string) =>
   heading.toLowerCase().replace(/[`*_]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-/** Markdown body of a topic (read at build time; the help pages are statically generated). */
+const bodies = new Map<string, string>();
+/** Markdown body of a topic (read once per server instance, then served from memory). */
 export function helpBody(slug: string): string {
-  return readFileSync(path.join(DIR, `${slug}.md`), "utf8");
+  let body = bodies.get(slug);
+  if (body === undefined) {
+    body = readFileSync(path.join(DIR, `${slug}.md`), "utf8");
+    bodies.set(slug, body);
+  }
+  return body;
 }
 
 /** `##` headings of a topic, for "On this page". */
@@ -21,7 +27,9 @@ export function helpHeadings(body: string): Array<{ heading: string; anchor: str
 }
 
 /** Every topic split at `##` headings: the search index for the Help center (MiniSearch, client). */
+let sectionsCache: HelpSection[] | null = null;
 export function helpSections(topics: HelpTopic[] = HELP_TOPICS): HelpSection[] {
+  if (topics === HELP_TOPICS && sectionsCache) return sectionsCache;
   const out: HelpSection[] = [];
   for (const t of topics) {
     const body = helpBody(t.slug);
@@ -32,5 +40,6 @@ export function helpSections(topics: HelpTopic[] = HELP_TOPICS): HelpSection[] {
       out.push({ topic: t.slug, topicTitle: t.title, heading: heading.trim(), anchor: anchorOf(heading.trim()), text: rest.join("\n") });
     }
   }
+  if (topics === HELP_TOPICS) sectionsCache = out;
   return out;
 }

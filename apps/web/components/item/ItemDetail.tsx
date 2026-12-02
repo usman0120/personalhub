@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   AlertTriangle, ArrowUpRight, Copy, Eye, Pencil, Pin, PinOff, Plus, RefreshCw, Rocket, Sparkles, Trash2, X,
 } from "lucide-react";
-import { findSecrets, IDEA_STAGES, ITEM_KINDS, parseTask, type Item } from "@personalhub/shared";
+import { findSecrets, IDEA_STAGES, ITEM_KINDS, loadDateParser, parseTask, type Item } from "@personalhub/shared";
 import { useAreas, useAreaMap, useItem, useLive } from "@/lib/data/hooks";
 import { createDoc, updateItem, updateDocument } from "@/lib/data/repos";
 import { requestSuggestion, togglePin, trashItems, undoAi } from "@/lib/data/itemActions";
@@ -110,6 +110,7 @@ function LinkedTasks({ item }: { item: Item }) {
   const [title, setTitle] = useState("");
   const add = async () => {
     if (!title.trim()) return;
+    await loadDateParser();
     const p = parseTask(title);
     await createDoc("tasks", {
       title: p.title, status: "todo", due: p.due, dueHasTime: p.dueHasTime, priority: p.priority, projectId: item.projectId,

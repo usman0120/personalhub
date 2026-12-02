@@ -5,7 +5,8 @@ import { ShortcutList } from "@/components/shell/Shortcuts";
 import { helpBody, helpHeadings } from "@/lib/help/content";
 import { HELP_ALIASES, HELP_TOPICS } from "@/lib/help/topics";
 
-export const dynamic = "force-static";
+// Rendered per request (not static): the CSP nonce is per request, and static HTML carries none, so
+// its scripts would be blocked. Content files are bundled via outputFileTracingIncludes (next.config).
 export const dynamicParams = false;
 
 export function generateStaticParams() {

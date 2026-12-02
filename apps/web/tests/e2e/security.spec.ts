@@ -11,6 +11,8 @@ test.describe.configure({ mode: "serial" });
 
 async function passwordSignIn(page: Page) {
   await page.goto("/signin");
+  // Click only after hydration: on a cold dev server an early click submits the plain HTML form.
+  await page.waitForLoadState("networkidle").catch(() => {});
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -48,7 +50,7 @@ test("enrol 2FA and get recovery codes", async ({ browser }) => {
   await a.goto("/settings/security");
   await a.getByRole("button", { name: "Turn on" }).click();
   const key = a.locator("code").first();
-  await expect(key).toBeVisible();
+  await expect(key).toBeVisible({ timeout: 20_000 }); // the setup route may compile on first use (dev)
   secret = (await key.innerText()).replace(/\s/g, "");
   enrolledStep = Math.floor(Date.now() / 30_000);
   await a.getByLabel("6-digit code from the app").fill(generateSync({ secret }));

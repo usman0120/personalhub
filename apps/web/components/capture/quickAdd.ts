@@ -1,6 +1,6 @@
 "use client";
 
-import { parseQuickAdd, parseTask, slugify, type Area, type Project } from "@personalhub/shared";
+import { loadDateParser, parseQuickAdd, parseTask, slugify, type Area, type Project } from "@personalhub/shared";
 import { createDoc, createItem, stores } from "@/lib/data/repos";
 import { aiFollowUp, unfurlInBackground } from "@/lib/data/itemActions";
 
@@ -18,6 +18,7 @@ export interface QuickAddContext {
 
 /** Saves quick-capture text. Returns what was created for the toast. */
 export async function saveQuickAdd(text: string, ctx: QuickAddContext): Promise<{ kind: string; id: string; duplicate?: boolean }> {
+  await loadDateParser(); // dates in "todo: … fri 5pm" (loaded on demand, see packages/shared quickadd.ts)
   const parsed = parseQuickAdd(text);
   const projects = stores.projects.all();
   if (parsed.type === "task" && parsed.task) {
@@ -42,6 +43,7 @@ export async function saveQuickAdd(text: string, ctx: QuickAddContext): Promise<
 }
 
 export async function createTask(text: string, ctx: Pick<QuickAddContext, "areas">, extra: { projectId?: string | null; itemId?: string | null } = {}) {
+  await loadDateParser();
   const t = parseTask(text);
   const projectId = extra.projectId ?? resolveProject(t.projectToken, stores.projects.all());
   return createDoc("tasks", {

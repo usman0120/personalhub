@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckSquare, FileText, Lightbulb, Link2 } from "lucide-react";
-import { parseQuickAdd } from "@personalhub/shared";
+import { loadDateParser, parseQuickAdd } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { useAreas } from "@/lib/data/hooks";
 import { useUi } from "@/components/shell/UiProvider";
@@ -89,6 +89,8 @@ export function QuickCaptureBox({ autoFocus, initial = "", onSaved, className }:
         ref={ref}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        // Warm the on-demand date parser (packages/shared quickadd.ts) so submitting never waits for it.
+        onFocus={() => void loadDateParser()}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();

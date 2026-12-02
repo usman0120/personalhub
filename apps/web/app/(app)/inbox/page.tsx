@@ -104,6 +104,11 @@ function InboxScreen() {
   );
   const active = list.find((i) => i.id === activeId) ?? list[0] ?? null;
   const activeIndex = active ? list.indexOf(active) : -1;
+  // Render a window of rows (a big Inbox was a long render on phones): the first 60, extended to keep
+  // the keyboard cursor visible, plus "Show more".
+  const [shown, setShown] = useState(60);
+  const visible = useMemo(() => list.slice(0, Math.max(shown, activeIndex + 20)), [list, shown, activeIndex]);
+  const selectedIds = useMemo(() => [...selected], [selected]);
 
   useEffect(() => {
     if (active && active.id !== activeId) setActiveId(active.id);
@@ -257,7 +262,7 @@ function InboxScreen() {
         <div className="flex min-h-0 flex-1">
           {/* List (desktop) */}
           <div className="scrollbar-thin hidden min-h-0 w-full overflow-y-auto lg:block lg:w-[360px] lg:shrink-0 lg:border-r xl:w-[440px]" role="region" aria-label="Inbox items">
-            {list.map((i) => (
+            {visible.map((i) => (
               <ItemRow
                 key={i.id}
                 item={i}
@@ -265,11 +270,16 @@ function InboxScreen() {
                 active={i.id === active?.id}
                 selected={selected.has(i.id)}
                 selectable
-                selectedIds={[...selected]}
+                selectedIds={selectedIds}
                 onSelect={onSelect}
                 onOpen={(it, e) => (e.shiftKey ? onSelect(it, !selected.has(it.id), true) : setActiveId(it.id))}
               />
             ))}
+            {visible.length < list.length ? (
+              <button type="button" onClick={() => setShown((n) => n + 100)} className="flex min-h-11 w-full items-center justify-center text-[12.5px] text-muted-foreground hover:bg-accent/50 hover:text-foreground">
+                Show {Math.min(100, list.length - visible.length)} more of {list.length - visible.length}
+              </button>
+            ) : null}
           </div>
           {/* Detail (desktop) / card stack (mobile) */}
           {active ? (

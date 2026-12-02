@@ -34,7 +34,13 @@ export function AiQueue() {
       }
     };
     const id = setInterval(() => void tick(), 30_000);
-    return () => clearInterval(id);
+    // Back online: process what was captured offline without waiting for the next tick.
+    const onOnline = () => setTimeout(() => void tick(), 3000);
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("online", onOnline);
+    };
   }, [enabled]);
   return null;
 }

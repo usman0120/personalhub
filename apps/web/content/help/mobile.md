@@ -16,7 +16,12 @@ A small screen confirms what was saved and lets you add a note, area or tags, or
 
 ## Offline
 
-Capture works offline: items are saved on the phone and sync when you're back online. The app shell and your recent data load from the device, so it opens instantly.
+- **Opening offline.** The installed app opens without a connection. Home, Inbox, Library, Tasks and Projects show what's saved on your phone. Other screens show a short "You're offline" page with links to them.
+- **Working offline.** Capture, edit, complete and delete as usual. A banner says your changes are saved on the device.
+- **Back online.** Everything syncs automatically: the banner shows "Syncing…" and then "All changes synced".
+  - Links you saved offline get their title and preview.
+  - Files you attached offline upload.
+  - AI processing catches up.
 
 ## Permissions
 

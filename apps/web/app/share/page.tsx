@@ -154,7 +154,7 @@ function ShareScreen() {
 
   // Instant save: save as soon as the payload and session are ready.
   useEffect(() => {
-    if (status === "ready" && payload && settings.instantShareSave && !started.current) {
+    if ((status === "ready" || status === "cached") && payload && settings.instantShareSave && !started.current) {
       started.current = true;
       void save();
     }
@@ -163,7 +163,7 @@ function ShareScreen() {
 
   // Auto-save after 8 s of no interaction when instant save is off.
   useEffect(() => {
-    if (status !== "ready" || !payload || settings.instantShareSave || state !== "idle") return;
+    if ((status !== "ready" && status !== "cached") || !payload || settings.instantShareSave || state !== "idle") return;
     const t = setTimeout(() => void save(), 8000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

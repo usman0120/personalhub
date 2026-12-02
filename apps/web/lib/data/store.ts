@@ -1,15 +1,14 @@
 "use client";
 
 import { createStore, del, get, set, type UseStore } from "idb-keyval";
-import {
-  collection, onSnapshot, query, Timestamp, where, type DocumentData, type Unsubscribe,
-} from "firebase/firestore";
+import type { DocumentData, Unsubscribe } from "firebase/firestore";
 import { useSyncExternalStore } from "react";
-import { firestore } from "@/lib/firebase/client";
+import { fsIfLoaded, fsReady } from "@/lib/firebase/lazy";
 
-/** Converts Firestore Timestamps to epoch millis recursively. */
+/** Converts Firestore Timestamps to epoch millis recursively (data only exists once the SDK loaded). */
 export function fromFs<T>(value: unknown): T {
-  if (value instanceof Timestamp) return value.toMillis() as T;
+  const Timestamp = fsIfLoaded()?.sdk.Timestamp;
+  if (Timestamp && value instanceof Timestamp) return value.toMillis() as T;
   if (Array.isArray(value)) return value.map((v) => fromFs(v)) as T;
   if (value && typeof value === "object" && value.constructor === Object) {
     const out: Record<string, unknown> = {};
@@ -25,9 +24,16 @@ const TS_KEYS = new Set([
   "remindAt", "notifiedAt",
 ]);
 
-/** Converts known millis fields (and nested `updatedAt`) to Timestamps for writes. */
+/**
+ * Converts known millis fields (and nested `updatedAt`) to Timestamps for writes. Call it after
+ * `await fsReady()` (writes do), since Timestamp comes from the lazily loaded SDK.
+ */
 export function toFs(value: unknown, depth = 0, key = ""): unknown {
-  if (typeof value === "number" && (TS_KEYS.has(key) || (depth > 1 && key === "updatedAt"))) return Timestamp.fromMillis(value);
+  if (typeof value === "number" && (TS_KEYS.has(key) || (depth > 1 && key === "updatedAt"))) {
+    const Timestamp = fsIfLoaded()?.sdk.Timestamp;
+    if (!Timestamp) throw new Error("toFs called before Firestore loaded");
+    return Timestamp.fromMillis(value);
+  }
   if (Array.isArray(value)) return value.map((v) => toFs(v, depth + 1));
   if (value && typeof value === "object" && value.constructor === Object) {
     const out: Record<string, unknown> = {};
@@ -64,20 +70,34 @@ export class CollectionStore<T extends Doc> {
     return `${uid}:${this.name}`;
   }
 
-  async start(uid: string, path: string) {
-    this.stop();
+  private cacheUid: string | null = null;
+  private gen = 0;
+
+  /** Shows the IndexedDB mirror for `uid` without the Firebase SDK (instant, works offline). */
+  async loadCache(uid: string) {
+    if (this.cacheUid === uid) return;
+    this.cacheUid = uid;
     try {
       const cached = await get<{ docs: T[]; lastSyncAt: number }>(this.cacheKey(uid), this.idb);
-      if (cached) {
-        for (const d of cached.docs) this.map.set(d.id, d);
-        this.lastSyncAt = cached.lastSyncAt;
+      if (cached && this.cacheUid === uid) {
+        for (const d of cached.docs) if (!this.map.has(d.id)) this.map.set(d.id, d);
+        this.lastSyncAt = Math.max(this.lastSyncAt, cached.lastSyncAt);
         this.loaded = true;
         this.emit();
       }
     } catch {
       /* IndexedDB unavailable: full sync */
     }
-    const q = query(collection(firestore(), path), where("updatedAt", ">", Timestamp.fromMillis(this.lastSyncAt)));
+  }
+
+  async start(uid: string, path: string) {
+    this.stop();
+    const my = ++this.gen;
+    await this.loadCache(uid);
+    const { sdk, db } = await fsReady();
+    if (my !== this.gen) return; // stopped or restarted while the SDK loaded
+    const { collection, onSnapshot, query, Timestamp, where } = sdk;
+    const q = query(collection(db, path), where("updatedAt", ">", Timestamp.fromMillis(this.lastSyncAt)));
     this.unsub = onSnapshot(
       q,
       { includeMetadataChanges: false },
@@ -106,12 +126,14 @@ export class CollectionStore<T extends Doc> {
   }
 
   stop() {
+    this.gen++;
     this.unsub?.();
     this.unsub = null;
   }
 
   async clear(uid: string) {
     this.stop();
+    this.cacheUid = null;
     this.map.clear();
     this.lastSyncAt = 0;
     this.loaded = false;

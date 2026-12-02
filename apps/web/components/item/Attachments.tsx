@@ -2,26 +2,35 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { toast } from "sonner";
 import { FileText, ImageIcon, Paperclip, Trash2, Upload } from "lucide-react";
 import type { FileDoc, Item } from "@personalhub/shared";
 import { useSettings } from "@/components/providers/HubProvider";
 import { api, errorMessage } from "@/lib/api/client";
 import { uid } from "@/lib/data/repos";
-import { firestore } from "@/lib/firebase/client";
-import { fileUrl, formatBytes, savedLabel, uploadFile } from "@/lib/files/upload";
+import { fsReady } from "@/lib/firebase/lazy";
+import { fileUrl, formatBytes, savedLabel, uploadFile, UploadQueuedError } from "@/lib/files/upload";
 import { Button, Checkbox, cn, Skeleton } from "@/components/ui/primitives";
 
 export function useItemFiles(itemId: string) {
   const [files, setFiles] = useState<FileDoc[] | null>(null);
   useEffect(() => {
-    const q = query(collection(firestore(), "users", uid(), "files"), where("itemId", "==", itemId));
-    return onSnapshot(
-      q,
-      (s) => setFiles(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FileDoc, "id">) })).filter((f) => f.status === "ready").sort((a, b) => a.createdAt - b.createdAt)),
-      () => setFiles([]),
-    );
+    // Firestore is loaded lazily (lib/firebase/lazy.ts) so the item drawer doesn't pull it into startup.
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
+    void fsReady().then(({ sdk, db }) => {
+      if (cancelled) return;
+      const q = sdk.query(sdk.collection(db, "users", uid(), "files"), sdk.where("itemId", "==", itemId));
+      unsub = sdk.onSnapshot(
+        q,
+        (s) => setFiles(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FileDoc, "id">) })).filter((f) => f.status === "ready").sort((a, b) => a.createdAt - b.createdAt)),
+        () => setFiles([]),
+      );
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, [itemId]);
   return files;
 }
@@ -65,7 +74,9 @@ export async function uploadWithToast(files: File[], itemId: string, original = 
         description: r.elsewhere ? "An identical file is attached to another item." : undefined,
       });
     } catch (e) {
-      toast.error(errorMessage(e), { id: t });
+      // Offline: the file is kept on this device and uploads on reconnect (lib/offline/outbox.ts).
+      if (e instanceof UploadQueuedError) toast.info(e.message, { id: t });
+      else toast.error(errorMessage(e), { id: t });
     }
   }
   return ids;

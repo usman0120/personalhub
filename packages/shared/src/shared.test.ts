@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadDateParser } from "./quickadd";
+
+beforeAll(() => loadDateParser());
 import {
   applyRules, buildItem, cleanTags, dedupeEntries, detectPlatform, extractFirstUrl, findSecrets, getDomain,
   hashUrl, hasSecret, isHttpUrl, matchCondition, normalizeUrl, parseBookmarksHtml, parseCsv, parseQuickAdd,

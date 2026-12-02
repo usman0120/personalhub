@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import { browserPopupRedirectResolver, GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { Lock, ShieldCheck } from "lucide-react";
 import { firebaseAuth } from "@/lib/firebase/client";
 import { useHub } from "@/components/providers/HubProvider";
@@ -122,7 +122,7 @@ export default function SignInPage() {
             variant="outline"
             className="w-full"
             loading={busy === "google"}
-            onClick={() => void run("google", () => signInWithPopup(firebaseAuth(), new GoogleAuthProvider()))}
+            onClick={() => void run("google", () => signInWithPopup(firebaseAuth(), new GoogleAuthProvider(), browserPopupRedirectResolver))}
           >
             {busy !== "google" ? (
               <svg viewBox="0 0 24 24" className="size-4" aria-hidden>

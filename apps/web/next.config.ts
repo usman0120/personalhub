@@ -12,6 +12,18 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   transpilePackages: ["@personalhub/shared"],
   poweredByHeader: false,
+  // Help topics are read from content/help at request time (pages render per request for the CSP
+  // nonce); make sure the files ship with the server functions.
+  outputFileTracingIncludes: {
+    "/help": ["./content/help/**/*"],
+    "/help/[slug]": ["./content/help/**/*"],
+  },
+  experimental: {
+    // Every page is dynamic (the proxy's per-request CSP nonce), and the router doesn't reuse dynamic
+    // payloads by default, so each tab switch was a server round trip (Vercel iad1). Pages are client
+    // components with no server data, so their payload can be reused for minutes.
+    staleTimes: { dynamic: 300, static: 300 },
+  },
   serverExternalPackages: ["firebase-admin"],
   turbopack: {
     rules: {

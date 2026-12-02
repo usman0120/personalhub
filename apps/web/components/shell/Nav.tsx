@@ -46,6 +46,9 @@ function NavLink({ href, label, icon: Icon, badge, onClick }: { href: string; la
   return (
     <Link
       href={href}
+      // Full prefetch: every tab's payload is fetched once and kept by the router (staleTimes), so
+      // switching tabs never waits on a server round trip.
+      prefetch
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -155,6 +158,7 @@ export function BottomNav() {
   const tab = (href: string, label: string, Icon: typeof Home, badge?: number) => (
     <Link
       href={href}
+      prefetch
       className={cn("relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px]", isActive(path, href) ? "text-foreground" : "text-muted-foreground")}
     >
       <Icon className="size-5" strokeWidth={isActive(path, href) ? 2.2 : 1.8} />

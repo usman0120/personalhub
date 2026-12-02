@@ -5,6 +5,10 @@ import { FILE_LIMITS, FILE_MIME_ALLOW } from "@personalhub/shared";
 import { api, ClientApiError } from "@/lib/api/client";
 import { stores, updateItem } from "@/lib/data/repos";
 import { prepareFile, type Prepared } from "@personalhub/shared/files";
+import { toast } from "sonner";
+import { enqueueUpload, listUploads, markAttempt, removeUpload, UploadQueuedError } from "@/lib/offline/outbox";
+
+export { UploadQueuedError };
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -68,6 +72,52 @@ async function put(url: string, body: Blob, type: string) {
 export async function uploadFile(file: File, itemId: string, opts: { original?: boolean } = {}): Promise<UploadResult> {
   const problem = checkFile(file);
   if (problem) throw new ClientApiError("INVALID_INPUT", problem);
+  // Offline: keep the file in the outbox (IndexedDB) and upload it on reconnect (flushUploadOutbox).
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    await enqueueUpload(file, itemId, Boolean(opts.original));
+    throw new UploadQueuedError();
+  }
+  try {
+    return await uploadNow(file, itemId, opts);
+  } catch (e) {
+    if (e instanceof ClientApiError && e.code === "NETWORK") {
+      await enqueueUpload(file, itemId, Boolean(opts.original));
+      throw new UploadQueuedError();
+    }
+    throw e;
+  }
+}
+
+let flushing = false;
+/** Uploads queued files one at a time. Failures retry on the next run; after 5 attempts a file is kept and reported. */
+export async function flushUploadOutbox(): Promise<void> {
+  if (flushing || typeof navigator === "undefined" || !navigator.onLine) return;
+  flushing = true;
+  try {
+    for (const q of await listUploads()) {
+      if (q.failed) continue;
+      if (!navigator.onLine) break;
+      const file = new File([q.blob], q.name, { type: q.type });
+      try {
+        const r = await uploadNow(file, q.itemId, { original: q.original });
+        const item = stores.items.get(q.itemId) as Item | undefined;
+        if (item?.kind === "image" && item.image && !item.image.fileId) {
+          await updateItem(q.itemId, { image: { ...item.image, fileId: r.fileId, width: r.width ?? item.image.width, height: r.height ?? item.image.height, mime: r.mime, bytes: r.bytes } }).catch(() => {});
+        }
+        await removeUpload(q.id);
+        toast.success(`${q.name} uploaded`);
+      } catch (e) {
+        if (e instanceof ClientApiError && e.code === "NETWORK") break;
+        const next = await markAttempt(q.id);
+        if (next?.failed) toast.error(`${q.name} could not be uploaded (kept on this device): ${e instanceof Error ? e.message : "unknown error"}`);
+      }
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+async function uploadNow(file: File, itemId: string, opts: { original?: boolean }): Promise<UploadResult> {
   const typed = file.type ? file : new File([file], file.name, { type: mimeOf(file) });
   const p = await prepare(typed, Boolean(opts.original));
   const start = await api<{ fileId: string; duplicate?: boolean; url?: string; thumbUrl?: string | null; elsewhere?: string | null }>("/api/files/upload-url", {

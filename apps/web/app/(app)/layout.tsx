@@ -1,27 +1,39 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useHub } from "@/components/providers/HubProvider";
 import { UiProvider } from "@/components/shell/UiProvider";
 import { BottomNav, Sidebar, TopBar } from "@/components/shell/Nav";
-import dynamic from "next/dynamic";
-import { ItemDrawer, OfflineBanner } from "@/components/shell/Overlays";
-import { QuickCaptureDialog } from "@/components/capture/QuickCapture";
+import { OfflineBanner } from "@/components/shell/Overlays";
 import { SearchProvider } from "@/lib/search";
-import { SecurityBanner, StepUpHost } from "@/components/security/StepUp";
-import { ReminderTicker } from "@/components/shell/ReminderTicker";
-import { AiQueue } from "@/components/shell/AiQueue";
-import { EmbedQueue } from "@/components/shell/EmbedQueue";
+import { SecurityBanner } from "@/components/security/StepUp";
 import { ListSkeleton } from "@/components/ui/states";
 
-// Opened on demand (Ctrl+K): keep cmdk + palette out of the first-load bundle.
+// Loaded after the first paint (v1.1.1 performance): dialogs open on demand, and the background
+// workers only run once the session is confirmed.
 const Shortcuts = dynamic(() => import("@/components/shell/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
 const CommandPalette = dynamic(() => import("@/components/shell/CommandPalette").then((m) => m.CommandPalette), { ssr: false });
+const QuickCaptureDialog = dynamic(() => import("@/components/capture/QuickCapture").then((m) => m.QuickCaptureDialog), { ssr: false });
+const ItemDrawer = dynamic(() => import("@/components/shell/Overlays").then((m) => m.ItemDrawer), { ssr: false });
+const StepUpHost = dynamic(() => import("@/components/security/StepUp").then((m) => m.StepUpHost), { ssr: false });
+const ReminderTicker = dynamic(() => import("@/components/shell/ReminderTicker").then((m) => m.ReminderTicker), { ssr: false });
+const AiQueue = dynamic(() => import("@/components/shell/AiQueue").then((m) => m.AiQueue), { ssr: false });
+const EmbedQueue = dynamic(() => import("@/components/shell/EmbedQueue").then((m) => m.EmbedQueue), { ssr: false });
+const OfflineSync = dynamic(() => import("@/components/shell/OfflineSync").then((m) => m.OfflineSync), { ssr: false });
+
+/**
+ * Pages that only read the local store on mount, so the server can render them (and the shell) before
+ * sign-in is known. The first paint then already shows the real page (e.g. Quick capture on Home);
+ * data fills in from the device cache. Other pages wait for the session.
+ */
+const LOCAL_ONLY = /^\/(inbox|library|tasks|projects|opportunities|review)?$/;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { status } = useHub();
   const router = useRouter();
+  const pathname = usePathname();
   useEffect(() => {
     if (status === "signedOut" || status === "rejected" || status === "mfa") {
       // Come back here after signing in (e.g. /connect/extension opened by the extension).
@@ -35,7 +47,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [status, router]);
 
-  if (status !== "ready") {
+  // "cached": a verified device renders from its cache while Firebase loads (v1.1.1).
+  const renderable = status === "ready" || status === "cached" || (status === "loading" && LOCAL_ONLY.test(pathname));
+  if (!renderable) {
     return (
       // Static shell skeleton (no data hooks) so the frame paints before auth and the cache resolve.
       <div className="flex min-h-dvh" aria-busy="true">
@@ -65,9 +79,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Shortcuts />
         <ItemDrawer />
         <StepUpHost />
-        <ReminderTicker />
-        <AiQueue />
-        <EmbedQueue />
+        {status === "ready" ? (
+          <>
+            <ReminderTicker />
+            <AiQueue />
+            <EmbedQueue />
+            <OfflineSync />
+          </>
+        ) : null}
       </SearchProvider>
     </UiProvider>
   );

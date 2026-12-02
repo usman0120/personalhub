@@ -1,7 +1,7 @@
 "use client";
 
 import type { ApiResult, ErrorCode } from "@personalhub/shared";
-import { firebaseAuth } from "@/lib/firebase/client";
+import { authReady } from "@/lib/firebase/lazy";
 
 export class ClientApiError extends Error {
   constructor(public code: ErrorCode | "NETWORK", message: string, public retryAfter?: number, public stepUp = false) {
@@ -10,7 +10,11 @@ export class ClientApiError extends Error {
 }
 
 export async function authHeader(): Promise<Record<string, string>> {
-  const user = firebaseAuth().currentUser;
+  // The Auth SDK is loaded lazily (lib/firebase/lazy.ts); it's already loaded once anyone is signed in.
+  const { auth } = await authReady();
+  // Auth restores the signed-in user asynchronously; wait for it instead of reporting "not signed in".
+  await auth.authStateReady();
+  const user = auth.currentUser;
   if (!user) throw new ClientApiError("UNAUTHENTICATED", "Not signed in");
   return { authorization: `Bearer ${await user.getIdToken()}` };
 }

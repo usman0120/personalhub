@@ -8,6 +8,7 @@ import { CheckCircle2, FileJson, FileSpreadsheet, FileText, Globe, Link2Off, Upl
 import { normalizeUrl, sha256Hex, shortId, slugify, type ImportEntry } from "@personalhub/shared";
 import { api, errorMessage } from "@/lib/api/client";
 import { docRef, stores } from "@/lib/data/repos";
+import { fsReady } from "@/lib/firebase/lazy";
 import { importEntries } from "@/lib/data/backup";
 import { RestoreDialog } from "@/components/settings/RestoreDialog";
 import { requestSuggestion } from "@/lib/data/itemActions";
@@ -96,6 +97,7 @@ export default function ImportPage() {
     // Default mapping: only the last folder in a path becomes a tag.
     const prepared = entries.map((e) => ({ ...e, folderPath: e.folderPath.slice(-1) }));
     try {
+      await fsReady();
       await setDoc(docRef("imports", importId), { type: source, status: "parsing", total: entries.length, created: 0, duplicates: 0, failed: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       setProgress({ done: 0, total: entries.length, label: "Importing into Inbox…" });
       const r = await importEntries(prepared, { importId, folderTags: map, runRules }, (done) => setProgress((p) => ({ ...p, done })));

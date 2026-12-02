@@ -8,6 +8,8 @@ const password = process.env.EMULATOR_PASSWORD ?? "devpassword123";
 
 async function signIn(page: Page) {
   await page.goto("/signin");
+  // Click only after hydration: on a cold dev server an early click submits the plain HTML form.
+  await page.waitForLoadState("networkidle").catch(() => {});
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

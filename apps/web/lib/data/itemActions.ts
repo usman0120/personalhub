@@ -36,21 +36,22 @@ export async function trashItems(ids: string[]) {
 
 export async function moveToArea(ids: string[], areaId: string | null) {
   const prev = snapshot(ids);
-  await bulkUpdateItems(ids, { areaId }).catch(toastError);
+  // Local state updates at once; the server write never resolves while offline, so it isn't awaited.
+  void bulkUpdateItems(ids, { areaId }).catch(toastError);
   if (ids.length > 1) undoToast(`Moved ${ids.length} items`, () => restoreSnapshot(prev, ["areaId"]));
 }
 
 export async function addTags(ids: string[], tags: string[]) {
   const prev = snapshot(ids);
   const clean = cleanTags(tags);
-  await bulkUpdateItems(ids, (i) => ({ tags: cleanTags([...i.tags, ...clean]) })).catch(toastError);
+  void bulkUpdateItems(ids, (i) => ({ tags: cleanTags([...i.tags, ...clean]) })).catch(toastError);
   void touchTags(clean);
   if (ids.length > 1) undoToast(`Tagged ${ids.length} items`, () => restoreSnapshot(prev, ["tags"]));
 }
 
 export async function removeTag(ids: string[], tag: string) {
   const prev = snapshot(ids);
-  await bulkUpdateItems(ids, (i) => ({ tags: i.tags.filter((t) => t !== tag) })).catch(toastError);
+  void bulkUpdateItems(ids, (i) => ({ tags: i.tags.filter((t) => t !== tag) })).catch(toastError);
   if (ids.length > 1) undoToast(`Removed tag from ${ids.length} items`, () => restoreSnapshot(prev, ["tags"]));
 }
 
@@ -146,6 +147,8 @@ export async function requestSuggestion(itemId: string, force = false): Promise<
 
 /** Fire-and-forget unfurl for items created on the client. */
 export function unfurlInBackground(itemId: string, attempt = 0) {
+  // Offline: skip quietly; the reconnect sweep (OfflineSync) unfurls it later.
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
   // The optimistic local write may not have reached the server yet: retry NOT_FOUND a few times.
   void api("/api/unfurl", { body: { itemId } }).catch((e) => {
     if (e instanceof ClientApiError && e.code === "NOT_FOUND" && attempt < 4) setTimeout(() => unfurlInBackground(itemId, attempt + 1), 1200 * (attempt + 1));
@@ -154,6 +157,12 @@ export function unfurlInBackground(itemId: string, attempt = 0) {
 
 export function aiFollowUp(itemId: string, enabled: boolean) {
   if (!enabled) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    // Offline: mark pending so AiQueue picks it up after reconnect (client-created items start as "none").
+    const item = stores.items.get(itemId);
+    if (item && item.ai.status === "none") void updateItem(itemId, { ai: { ...item.ai, status: "pending" } }).catch(() => {});
+    return;
+  }
   const run = (attempt: number) =>
     requestSuggestion(itemId).catch((e) => {
       if (e instanceof ClientApiError && e.code === "NOT_FOUND" && attempt < 3) setTimeout(() => void run(attempt + 1), 2000);

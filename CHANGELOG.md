@@ -2,6 +2,44 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org/); dates are UTC.
 
+## [1.1.1] — unreleased
+
+### Speed
+- **Firebase SDK loads lazily.** Nothing on the startup path imports `firebase/*` statically (`lib/firebase/lazy.ts`). The Firestore SDK (~570 KB) is a separate chunk loaded after first paint. Auth starts without Google's popup helper (gapi); the sign-in page loads it only for a popup.
+- **Instant start from the device cache.** A device verified before shows its cached profile, settings, security state and data at once (status `cached`) while Auth and Firestore load and re-check the session. A failed check still signs out and clears the cache.
+- **The server renders the real shell.** For pages that only read local data (Home, Inbox, Library, Tasks, Projects, Opportunities, Review), so the capture box paints with the first HTML.
+- **Lighter startup:**
+  - The dialogs (capture, item drawer, 2FA prompt) and the background workers load after first paint. The workers run only once the session is confirmed.
+  - chrono-node is English-only and loads on demand (warmed when the capture box is focused).
+  - The search index rebuilds when the browser is idle.
+  - The Inbox renders 60 rows at a time with "Show more".
+- **Tab switching:** the router keeps visited pages for 5 minutes (`staleTimes`), the sidebar and bottom nav prefetch the main tabs, and a loading skeleton shows during a switch. Before, every switch was a server round trip to Vercel `iad1`.
+- **Mobile Lighthouse** (median of 3, signed in, local emulator-only production build):
+
+  | Page | Performance | LCP | Accessibility | Best practices |
+  |---|---|---|---|---|
+  | Home | 58 → 75 | 5.1 s → 1.2 s | 100 | 96 |
+  | Inbox | 62 → 64 | 6.7 s → 3.4 s | 98 | 96 |
+
+  **Still below the 90 target.** What remains is total blocking time (1.3–2.2 s) from React DOM, Firestore SDK evaluation and shell hydration on a 4× throttled CPU.
+
+### Offline and sync
+- **Offline start:**
+  - The main screens (Home, Inbox, Library, Tasks, Projects) and a new `/offline` fallback page are precached on install.
+  - An uncached page opened offline shows the fallback instead of the browser's error.
+  - Offline with an expired sign-in token, a verified device keeps working from its last known session instead of hanging on the loading skeleton.
+- **Queued work:**
+  - Files attached offline are queued in IndexedDB (`personalhub-outbox`) and uploaded on reconnect; the toast says so.
+  - Links captured offline get their preview fetched on reconnect.
+  - AI follow-ups wait for the AI queue instead of failing.
+  - Bulk move, tag and untag no longer hang offline.
+- **Feedback:** an offline/sync banner shows "Offline — your changes are saved on this device and will sync", then "Syncing…", then "All changes synced". A write the server rejects on replay shows a toast instead of vanishing.
+- **The share page** also works from the device cache.
+
+### Fixes
+- **CSP:** Help pages (and the new offline page) were statically generated, so their scripts carried no CSP nonce and the browser blocked them in production. Help search and other interactive parts didn't work in v1.1.0. They now render per request; the topic files ship with the server functions (`outputFileTracingIncludes`).
+- **API calls** wait for Firebase Auth to restore the signed-in user (`authStateReady`) instead of failing with "Not signed in".
+
 ## [1.1.0] — 2026-11-30
 
 Plan and acceptance criteria: `docs/v1.1-release.md`. Each step below is its own commit.

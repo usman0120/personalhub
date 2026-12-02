@@ -1,7 +1,7 @@
 "use client";
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { browserLocalPersistence, connectAuthEmulator, getAuth, setPersistence, type Auth } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, getAuth, initializeAuth, type Auth } from "firebase/auth";
 import {
   connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   getFirestore, type Firestore,
@@ -29,8 +29,13 @@ export function firebaseApp(): FirebaseApp {
 
 export function firebaseAuth(): Auth {
   if (!auth) {
-    auth = getAuth(firebaseApp());
-    void setPersistence(auth, browserLocalPersistence);
+    // initializeAuth without a popupRedirectResolver: Google's gapi helper loads only when the sign-in
+    // page asks for a popup (it passes browserPopupRedirectResolver). Persistence is unchanged.
+    try {
+      auth = initializeAuth(firebaseApp(), { persistence: browserLocalPersistence });
+    } catch {
+      auth = getAuth(firebaseApp());
+    }
     if (useEmulators) connectAuthEmulator(auth, "http://127.0.0.1:9199", { disableWarnings: true });
   }
   return auth;

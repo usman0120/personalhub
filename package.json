@@ -30,7 +30,7 @@
     "deploy:rules": "node scripts/render-rules.mjs && firebase deploy --only firestore:rules,firestore:indexes --config firebase/firebase.json"
   },
   "devDependencies": {
-    "prettier": "^3.6.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0",
     "@vitest/coverage-v8": "^4.0.0"
